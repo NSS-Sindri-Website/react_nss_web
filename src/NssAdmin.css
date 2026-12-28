@@ -126,3 +126,18 @@
 .nss-volunteer-details dd{margin:0;font-size:14px;line-height:1.4;color:#172b47}
 @media(max-width:480px){.nss-volunteer-heading{padding:12px;gap:10px}.nss-volunteer-toggle{flex-basis:100%}.nss-volunteer-card .nss-register-actions{margin:0;justify-content:flex-end;width:100%;padding-top:8px;border-top:1px solid #edf2f7}.nss-volunteer-details{gap:12px 10px;padding:12px}.nss-volunteer-details dd{font-size:13px}}
 @media(max-width:330px){.nss-volunteer-details{grid-template-columns:1fr}}
+
+/* Non-destructive portrait cropping and responsive live preview. */
+.nss-member-card .nss-photo-wrap img{object-fit:cover;object-position:50% 35%}
+.nss-member-card .nss-linkedin{z-index:2}
+.nss-portrait-editor{border:1px solid #dbe3ee;background:#f8fafc;border-radius:12px;margin:15px 0;padding:16px;min-width:0}
+.nss-portrait-editor h3{font-size:16px;margin:0 0 14px}
+.nss-portrait-layout{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:18px;align-items:start}
+.nss-portrait-preview{aspect-ratio:1;overflow:hidden;background:#edf1f6;border-radius:8px;max-width:260px;margin:0 auto}
+.nss-portrait-preview img{display:block;width:100%;height:100%;object-fit:cover}
+.nss-portrait-options{min-width:0;display:grid;gap:8px}
+.nss-portrait-control{display:grid;gap:5px;font-size:13px;color:#43536a}
+.nss-portrait-control span{display:flex;justify-content:space-between;gap:8px}
+.nss-admin .nss-portrait-control input[type=range]{width:100%;height:32px;min-width:0;padding:0;border:0;accent-color:#26377c;background:transparent}
+.nss-portrait-editor .nss-help{margin:6px 0;font-size:12px}
+@media(max-width:600px){.nss-portrait-layout{grid-template-columns:1fr}.nss-portrait-editor{padding:12px}.nss-portrait-preview{max-width:220px}.nss-portrait-layout>div:first-child{text-align:center}}

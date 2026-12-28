@@ -143,8 +143,13 @@ function effectiveMembership(batch,stored='',at=new Date()){
  const fields=Object.fromEntries(date.map(x=>[x.type,x.value])),cutoff=Number(fields.year)-(Number(fields.month)>=7?4:5);
  return Number.isInteger(Number(batch))&&Number(batch)>=1900&&Number(batch)<=cutoff?'alumni':stored;
 }
+// Safe, bounded, non-destructive member portrait framing.
+function portraitFrame(v={}) {
+  const limit=(value,min,max,fallback)=>value===undefined||value===null||value===''||!Number.isFinite(Number(value))?fallback:Math.min(max,Math.max(min,Number(value)));
+  return {photoFit:v.photoFit==='contain'?'contain':'cover',photoX:Math.round(limit(v.photoX,0,100,50)),photoY:Math.round(limit(v.photoY,0,100,35)),photoZoom:Math.round(limit(v.photoZoom,1,2.5,1)*100)/100};
+}
 function publicVolunteer(v) {
   if(v.published!==true||v.archived===true)return null;
-  return {id:v.id,name:v.name,batch:v.batch,membershipStatus:effectiveMembership(v.batch,v.membershipStatus),nssRole:v.nssRole||'',photoUrl:v.photoUrl||'',assetPath:v.assetPath||null,order:v.order||0,linkedinUrl:v.publicLinkedin===true?v.linkedinUrl||'':'',careerStatus:v.publicCareer===true?v.careerStatus||'':'',organization:v.publicCareer===true?v.organization||'':'',careerRole:v.publicCareer===true?v.careerRole||'':''};
+  return {id:v.id,name:v.name,batch:v.batch,membershipStatus:effectiveMembership(v.batch,v.membershipStatus),nssRole:v.nssRole||'',photoUrl:v.photoUrl||'',...portraitFrame(v),assetPath:v.assetPath||null,order:v.order||0,linkedinUrl:v.publicLinkedin===true?v.linkedinUrl||'':'',careerStatus:v.publicCareer===true?v.careerStatus||'':'',organization:v.publicCareer===true?v.organization||'':'',careerRole:v.publicCareer===true?v.careerRole||'':''};
 }
-module.exports={weeklyHoursValue,volunteerServiceReport,dateIST,membershipWindow,eligibleMember,strengthReport,effectiveMembership,ROLES,PERMISSIONS,DomainError,invariant,hasPermission,requirePermission,isoDate,termForDate,termBounds,money,cleanText,validRoles,makeApprovalRecord,approveRecord,resubmitRecord,paymentFromBill,report,certificateId,driveUrl,linkedinUrl,publicVolunteer};
+module.exports={portraitFrame,weeklyHoursValue,volunteerServiceReport,dateIST,membershipWindow,eligibleMember,strengthReport,effectiveMembership,ROLES,PERMISSIONS,DomainError,invariant,hasPermission,requirePermission,isoDate,termForDate,termBounds,money,cleanText,validRoles,makeApprovalRecord,approveRecord,resubmitRecord,paymentFromBill,report,certificateId,driveUrl,linkedinUrl,publicVolunteer};
