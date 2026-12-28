@@ -1,17 +1,18 @@
 'use strict';
 
-const ROLES = Object.freeze(['super_admin','president','secretary','treasurer','content_manager','alumni_incharge','auditor','event_manager']);
+const ROLES = Object.freeze(['super_admin','president','secretary','treasurer','content_manager','alumni_incharge','auditor','event_manager','vice_president']);
 const PERMISSIONS = Object.freeze({
-  content: ['super_admin','president','secretary','content_manager'],
-  volunteers: ['super_admin','president','alumni_incharge'],
-  financeRead: ['super_admin','president','treasurer','secretary','auditor'],
-  financeWrite: ['super_admin','treasurer'],
+  content: ['vice_president','super_admin','president','secretary','content_manager'],
+  volunteers: ['vice_president','super_admin','president','alumni_incharge'],
+  financeRead: ['vice_president','super_admin','president','treasurer','secretary','auditor'],
+  financeWrite: ['vice_president','super_admin','president','treasurer'],
   approval: ['president','super_admin'],
-  certificates: ['super_admin','president','alumni_incharge'],
-  exportRequest: ['super_admin','president','alumni_incharge'],
+  certificates: ['super_admin','president','secretary','vice_president'],
+  exportRequest: ['vice_president','super_admin','president','alumni_incharge'],
   users: ['super_admin'],
+  officeRead: ['super_admin','president','vice_president'],
   passwordReset: ['super_admin','president'],
-  banners: ['super_admin','president','event_manager'],
+  banners: ['vice_president','super_admin','president','event_manager'],
 });
 
 class DomainError extends Error {
@@ -51,7 +52,7 @@ function cleanText(value,max=1024,required=false) {
 }
 function validRoles(roles) { invariant(Array.isArray(roles)&&roles.length&&roles.every(r=>ROLES.includes(r)),'Invalid role'); return [...new Set(roles)]; }
 function makeApprovalRecord({kind,id,createdBy,now,details}) {
-  invariant(['bill','event_budget','certificate','export','term_close'].includes(kind),'Invalid approval type');
+  invariant(['bill','event_budget','certificate','export','term_close','workspace_change'].includes(kind),'Invalid approval type');
   invariant(id&&createdBy&&now,'Missing approval identifiers');
   return {kind,id,createdBy,createdAt:now,details,revision:1,status:'pending_president',approvals:[],history:[{action:'submitted',uid:createdBy,at:now}]};
 }
@@ -111,8 +112,13 @@ function linkedinUrl(value) {
   if(!value)return '';let u;try{u=new URL(value);}catch{throw new DomainError('Invalid LinkedIn URL');}
   invariant(u.protocol==='https:'&&['linkedin.com','www.linkedin.com','in.linkedin.com'].includes(u.hostname)&&u.pathname.startsWith('/in/')&&!u.username&&!u.password,'Use a LinkedIn profile link');return u.toString();
 }
+function effectiveMembership(batch,stored='',at=new Date()){
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(at);
+ const fields=Object.fromEntries(date.map(x=>[x.type,x.value])),cutoff=Number(fields.year)-(Number(fields.month)>=7?4:5);
+ return Number.isInteger(Number(batch))&&Number(batch)>=1900&&Number(batch)<=cutoff?'alumni':stored;
+}
 function publicVolunteer(v) {
   if(v.published!==true||v.archived===true)return null;
-  return {id:v.id,name:v.name,batch:v.batch,nssRole:v.nssRole||'',photoUrl:v.photoUrl||'',assetPath:v.assetPath||null,order:v.order||0,linkedinUrl:v.publicLinkedin===true?v.linkedinUrl||'':'',careerStatus:v.publicCareer===true?v.careerStatus||'':'',organization:v.publicCareer===true?v.organization||'':'',careerRole:v.publicCareer===true?v.careerRole||'':''};
+  return {id:v.id,name:v.name,batch:v.batch,membershipStatus:effectiveMembership(v.batch,v.membershipStatus),nssRole:v.nssRole||'',photoUrl:v.photoUrl||'',assetPath:v.assetPath||null,order:v.order||0,linkedinUrl:v.publicLinkedin===true?v.linkedinUrl||'':'',careerStatus:v.publicCareer===true?v.careerStatus||'':'',organization:v.publicCareer===true?v.organization||'':'',careerRole:v.publicCareer===true?v.careerRole||'':''};
 }
-module.exports={ROLES,PERMISSIONS,DomainError,invariant,hasPermission,requirePermission,isoDate,termForDate,termBounds,money,cleanText,validRoles,makeApprovalRecord,approveRecord,resubmitRecord,paymentFromBill,report,certificateId,driveUrl,linkedinUrl,publicVolunteer};
+module.exports={effectiveMembership,ROLES,PERMISSIONS,DomainError,invariant,hasPermission,requirePermission,isoDate,termForDate,termBounds,money,cleanText,validRoles,makeApprovalRecord,approveRecord,resubmitRecord,paymentFromBill,report,certificateId,driveUrl,linkedinUrl,publicVolunteer};
