@@ -178,11 +178,26 @@ test('synthetic portrait create, crop-save, fresh public refresh, stale-write de
   assert.equal((await api.publicContent('volunteers','leaders')).length,0);
  }finally{m.data.clear();m.restore()}
 });
-test('public volunteer responses bypass stale cache; other public resources have bounded cache and private calls are no-store',async()=>{
+test('public resources have bounded cache; post-save fresh reads and private calls bypass cache',async()=>{
  const m=memory();try{m.seed('system','legacyMigration',{complete:true});const handler=require('../api/nss.js');
  const invoke=async query=>{const headers={};let status,body;const res={setHeader:(k,v)=>headers[k]=v,status:n=>{status=n;return res},json:v=>{body=v;return res}};await handler({method:'GET',query,headers:{}},res);return {headers,status,body}};
- for(const q of [{public:'volunteers'},{public:'volunteers',view:'leaders'}]){const r=await invoke(q);assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'no-store')}
- const r=await invoke({public:'gallery'});assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'public, max-age=0, s-maxage=30, must-revalidate');
+ for(const q of [{public:'volunteers',fresh:'1'},{public:'volunteers',view:'leaders',fresh:'1'},{public:'banners'}]){const r=await invoke(q);assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'no-store')}
+ for(const q of [{public:'gallery'},{public:'volunteers'},{public:'volunteers',view:'leaders'}]){const r=await invoke(q);assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'public, max-age=0, s-maxage=30, must-revalidate');}
  const denied=await invoke({collection:'volunteers'});assert.equal(denied.status,401);assert.equal(denied.headers['Cache-Control'],'no-store');
  }finally{m.data.clear();m.restore()}
+});
+
+test('editing browser requests uncached public data after a successful synthetic write',async()=>{
+ const previousFetch=global.fetch,previousStorage=global.localStorage,requests=[],storage=new Map();
+ try{
+  global.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+  global.fetch=async(url,opts)=>{requests.push({url,method:opts.method});return {ok:true,json:async()=>({data:[]})}};
+  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/nssClient.js'),'utf8');
+  const {api:client}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+  await client({public:'volunteers'});assert.ok(!requests.at(-1).url.includes('fresh='));
+  await client(null,'synthetic-fixture-token',{action:'save',collection:'volunteers',data:{name:'Synthetic Fixture'}});
+  await client({public:'volunteers'});assert.match(requests.at(-1).url,/fresh=1/);
+  await client({public:'volunteers',view:'leaders'});assert.match(requests.at(-1).url,/fresh=1/);
+  await client({collection:'volunteers'},'synthetic-fixture-token');assert.ok(!requests.at(-1).url.includes('fresh='));
+ }finally{global.fetch=previousFetch;if(previousStorage===undefined)delete global.localStorage;else global.localStorage=previousStorage;}
 });
