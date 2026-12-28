@@ -86,3 +86,18 @@
 .nss-service-edit .nss-editor{margin:6px 0}.nss-service-edit small{color:var(--muted)}
 @media(max-width:600px){.nss-service-dates,.nss-review-grid{grid-template-columns:1fr}.nss-service-review{padding:12px}}
 @media print{.nss-service-edit{display:none!important}.nss-service-review{break-inside:avoid}}
+/* Two-row, horizontally swipeable post-bearer directory */
+.nss-leaders-carousel{min-width:0;max-width:100%;overflow:hidden;margin-bottom:18px}
+.nss-carousel-controls{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin-bottom:12px}
+.nss-carousel-count{color:#64748b;margin-right:auto;font-size:13px;font-weight:600}
+.nss-carousel-controls button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid #d5ddeb;background:white;color:#26377c;font-size:23px;line-height:1;font-weight:700;cursor:pointer;transition:background .15s}
+.nss-carousel-controls button:hover:not(:disabled){background:#26377c;color:white}
+.nss-carousel-controls button:disabled{opacity:.35;cursor:default}
+.nss-leaders-track{display:grid;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:calc((100% - 32px)/3);gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#9eafc9 #edf2f7;padding:3px 1px 12px;-webkit-overflow-scrolling:touch}
+.nss-leaders-track:focus-visible{outline:2px solid #5574ba;outline-offset:2px}
+.nss-leaders-track>.nss-member-card{scroll-snap-align:start;min-width:0}
+.nss-leaders-track .nss-photo-wrap{aspect-ratio:auto;height:clamp(135px,18vw,205px)}
+.nss-leaders-track .nss-public-card-body{padding:12px 10px}
+.nss-deferred-testimonial{min-height:180px}
+@media(max-width:650px){.nss-leaders-track{grid-auto-columns:calc((100% - 12px)/2);gap:12px}.nss-leaders-track .nss-photo-wrap{height:clamp(120px,37vw,160px)}.nss-leaders-track .nss-public-card-body{padding:10px 7px}.nss-carousel-controls button{width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){.nss-carousel-controls button{transition:none}}

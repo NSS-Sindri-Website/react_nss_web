@@ -8,7 +8,7 @@ module.exports=async(req,res)=>{
  try{
   if(req.method==='GET'){
    const q=req.query||{};
-   if(q.public){const data=await publicContent(q.public);if(q.public!=='banners')res.setHeader('Cache-Control','public, max-age=60, s-maxage=300, stale-while-revalidate=60');return res.status(200).json({data});}
+   if(q.public){const data=await publicContent(q.public,q.view);if(q.public!=='banners')res.setHeader('Cache-Control','public, max-age=60, s-maxage=300, stale-while-revalidate=60');return res.status(200).json({data});}
    if(q.verify){invariant(typeof q.verify==='string'&&/^NSS-BITS-\d{4}-\d{5,6}$/.test(q.verify),'Invalid certificate ID');const x=await db.get('certificates',q.verify);return res.status(200).json({data:x?.data?.status==='approved'?x.data:null});}
    if(q.config){return res.status(200).json({data:{apiKey:process.env.NSS_FIREBASE_WEB_API_KEY||'',authDomain:'nss-bit-sindri.firebaseapp.com',projectId:'nss-bit-sindri'}});}
    const a=await actorFromToken((req.headers.authorization||'').replace(/^Bearer /,''));

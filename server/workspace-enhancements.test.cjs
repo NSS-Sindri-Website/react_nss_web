@@ -140,3 +140,17 @@ test('leadership separately reviews volunteers, controls hours, and reports resp
  const updated=await api.act('volunteerServiceReport',{volunteerId:'mem'},admin);assert.equal(updated.regularHours,5);assert.equal(updated.totalHours,29);
  }finally{m.restore()}
 });
+test('homepage API returns only published post bearers and bounded compact events/gallery',async()=>{
+ const m=memory();try{
+ m.seed('system','legacyMigration',{complete:true});
+ m.seed('volunteers','leader',{name:'Leader',batch:2024,published:true,postBearer:true,postBearerOrder:2,rollNumber:'PRIVATE'});
+ m.seed('volunteers','other',{name:'Other',batch:2024,published:true,postBearer:false});
+ m.seed('volunteers','draft',{name:'Draft',batch:2024,published:false,postBearer:true});
+ for(let i=0;i<15;i++){m.seed('events','e'+i,{title:'Event '+i,eventDate:'2026-12-'+String(i+1).padStart(2,'0'),published:true,approvedBudgetItems:[{category:'private'}]});m.seed('gallery','g'+i,{caption:'Photo '+i,photoUrl:'https://example.invalid/photo.jpg',order:i,published:true});}
+ const leaders=await api.publicContent('volunteers','leaders');assert.equal(leaders.length,1);assert.equal(leaders[0].name,'Leader');assert.ok(!('rollNumber' in leaders[0]));
+ const events=await api.publicContent('events','compact');assert.equal(events.length,6);assert.equal(events[0].title,'Event 14');assert.ok(!('approvedBudgetItems' in events[0]));
+ const gallery=await api.publicContent('gallery','compact');assert.equal(gallery.length,12);assert.equal(gallery[0].caption,'Photo 0');
+ assert.equal((await api.publicContent('volunteers')).length,2);assert.equal((await api.publicContent('events')).length,15);
+ await assert.rejects(api.publicContent('volunteers','compact'),/Invalid public view/);
+ }finally{m.restore()}
+});
