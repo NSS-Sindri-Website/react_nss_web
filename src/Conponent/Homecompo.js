@@ -1,13 +1,15 @@
-import React from 'react';
+import React,{lazy} from 'react';
 import {Link} from 'react-router-dom';
 import About from './About';
-import Gallery from './Gallery';
-import PostBearer from './PostBearer';
-import EventsHome from './EventsHome';
 import Testimonial from './Testimonial';
 import {PublicPeople,PublicEvents,PublicGallery} from '../NssPublic';
 import NssBanner from '../NssBanner';
 import '../NssTheme.css';
+
+const Gallery=lazy(()=>import("./Gallery"));
+const PostBearer=lazy(()=>import("./PostBearer"));
+const EventsHome=lazy(()=>import("./EventsHome"));
+
 
 export default function Homecompo(){
  return <main className="nss-home">

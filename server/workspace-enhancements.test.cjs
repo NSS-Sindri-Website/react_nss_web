@@ -3,8 +3,9 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const db=require('./firebase-rest.cjs'),api=require('./nss-api.cjs'),d=require('./nss-domain.cjs'),roles=require('./role-auth.cjs');
 const actor=(uid,role)=>({uid,roles:[role],active:true,name:uid});
 const president=actor('p','president'),admin=actor('s','super_admin'),vp=actor('v','vice_president'),alumni=actor('a','alumni_incharge');
-function memory(){const original={get:db.get,list:db.list,create:db.create,replace:db.replace,commit:db.commit},data=new Map();let seq=0;const key=(c,id)=>c+'/'+id;
+function memory(){const original={get:db.get,list:db.list,whereEqual:db.whereEqual,create:db.create,replace:db.replace,commit:db.commit},data=new Map();let seq=0;const key=(c,id)=>c+'/'+id;
  db.get=async(c,id)=>data.get(key(c,id))||null;db.list=async c=>[...data.entries()].filter(([k])=>k.startsWith(c+'/')).map(([,v])=>v);
+ db.whereEqual=async(c,field,value)=>(await db.list(c)).filter(x=>x.data[field]===value);
  db.create=(c,id,value)=>({c,id,value,create:true});db.replace=(c,id,value,version)=>({c,id,value,version});
  db.commit=async writes=>{for(const w of writes){const old=data.get(key(w.c,w.id));if(w.create?!!old:old?.updateTime!==w.version)throw new d.DomainError('Record changed; reload',409)}
   for(const w of writes)data.set(key(w.c,w.id),{id:w.id,data:w.value,updateTime:String(++seq).padStart(8,'0')});};
@@ -63,5 +64,79 @@ test('budget category proposal requires approvals and cannot be created with dup
  await api.act('approvalDecide',{id:r.id,decision:'approve'},president);await api.act('approvalDecide',{id:r.id,decision:'approve'},admin);
  assert.equal((await db.list('budgetCategories'))[0].data.name,'Blood testing');
  await assert.rejects(api.act('categoryAdd',{name:'blood testing'},admin),/Category already exists/);
+ }finally{m.restore()}
+});
+test('default membership is second-year June 1 to final-year June 30 inclusive',()=>{
+ assert.deepEqual(d.membershipWindow({batch:2017}),{joinedDate:'2018-06-01',leftDate:'2021-06-30'});
+ assert.equal(d.eligibleMember({batch:2017},'2018-05-31'),false);
+ assert.equal(d.eligibleMember({batch:2017},'2018-06-01'),true);
+ assert.equal(d.eligibleMember({batch:2017},'2021-06-30'),true);
+ assert.equal(d.eligibleMember({batch:2017},'2021-07-01'),false);
+ assert.equal(d.eligibleMember({batch:2017,joinedDate:'2018-09-01',leftDate:'2020-12-31'},'2018-08-31'),false);
+ assert.throws(()=>d.membershipWindow({batch:2017,leftDate:'2021-06-31'}),/Invalid calendar date/);
+ assert.throws(()=>d.membershipWindow({batch:2017,joinedDate:'2021-07-01'}),/Leaving date/);
+});
+test('strength counts historic, active and future memberships by batch without exposing volunteer details',async()=>{
+ const m=memory();try{
+ m.seed('volunteers','old',{name:'Private name',batch:2017});
+ m.seed('volunteers','active',{name:'Private current name',batch:2024});
+ m.seed('volunteers','future',{name:'Private future name',batch:2026});
+ m.seed('volunteers','archived',{name:'Private archive',batch:2024,archived:true});
+ const report=d.strengthReport((await db.list('volunteers')).map(r=>r.data),'2026-12-28');
+ assert.equal(report.total,3);assert.equal(report.current,1);assert.equal(report.completed,1);assert.equal(report.notYetJoined,1);
+ assert.equal(report.batches.find(x=>x.batch===2024).current,1);assert.ok(!JSON.stringify(report).includes('Private'));
+ const apiReport=await api.listPrivate('strength',actor('event','event_manager'));assert.equal(apiReport.total,3);assert.ok(!JSON.stringify(apiReport).includes('Private'));
+ const rows=await api.listPrivate('volunteers',admin);assert.equal(rows.find(x=>x.id==='old').joinedDate,'2018-06-01');
+ assert.equal(rows.find(x=>x.id==='old').leftDate,'2021-06-30');
+ }finally{m.restore()}
+});
+test('attendance rejects pre-induction, post-graduation, archived, cancelled and forged event dates',async()=>{
+ const m=memory();try{
+ m.seed('volunteers','old',{name:'Past member',batch:2017});
+ m.seed('volunteers','custom',{name:'Early exit',batch:2017,leftDate:'2020-12-31'});
+ m.seed('events','before',{title:'Before',eventDate:'2018-05-31'});
+ m.seed('events','on',{title:'On leave day',eventDate:'2021-06-30'});
+ m.seed('events','after',{title:'After',eventDate:'2021-07-01'});
+ m.seed('events','cancel',{title:'Cancelled',eventDate:'2019-06-01',status:'cancelled'});
+ const v={batch:2017,entries:[{volunteerId:'old',present:true}]};
+ for(const eventId of ['before','after'])await assert.rejects(api.act('attendanceBulk',{...v,eventId},admin),/Invalid attendance member/);
+ await assert.rejects(api.act('attendanceBulk',{...v,eventId:'on',date:'2021-06-29'},admin),/Event date changed/);
+ await assert.rejects(api.act('attendanceBulk',{...v,eventId:'on',entries:[{volunteerId:'custom',present:true}]},admin),/Invalid attendance member/);
+ await assert.rejects(api.act('attendanceBulk',{...v,eventId:'cancel'},admin),/unavailable/);
+ await api.act('attendanceBulk',{...v,eventId:'on'},admin);
+ assert.equal((await db.list('attendance')).length,1);
+ }finally{m.restore()}
+});
+test('volunteer service hours use completed weeks plus 12 hours for each attended event day',()=>{
+ const member={id:'m',name:'Test member',batch:2017,joinedDate:'2018-06-01',leftDate:'2018-06-07'};
+ const events=[{id:'two',title:'Two-day camp',eventDate:'2018-06-02',endDate:'2018-06-03'},{id:'late',title:'After leaving',eventDate:'2018-06-08'},{id:'cancel',title:'Cancelled',eventDate:'2018-06-04',status:'cancelled'},{id:'absent',title:'Not attended',eventDate:'2018-06-05'}];
+ const attendance=[{volunteerId:'m',eventId:'two',present:true,version:'2'},{volunteerId:'m',eventId:'two',present:false,version:'1'},{volunteerId:'m',eventId:'late',present:true},{volunteerId:'m',eventId:'cancel',present:true},{volunteerId:'m',eventId:'absent',present:false}];
+ const r=d.volunteerServiceReport({member,events,attendance,asOf:'2018-06-07'});
+ assert.equal(r.durationDays,7);assert.equal(r.completedWeeks,1);assert.equal(r.regularHours,3);assert.equal(r.eventHours,24);assert.equal(r.totalHours,27);assert.equal(r.events.length,1);
+ const override=d.volunteerServiceReport({member,events,attendance,asOf:'2018-06-07',defaultHours:5,service:{weeklyHours:2.5}});
+ assert.equal(override.regularHours,2.5);assert.equal(override.totalHours,26.5);
+ const partial=d.volunteerServiceReport({member,events,attendance,asOf:'2018-06-02'});
+ assert.equal(partial.completedWeeks,0);assert.equal(partial.eventHours,12);
+ assert.throws(()=>d.weeklyHoursValue(168.1));assert.throws(()=>d.weeklyHoursValue(-1));assert.equal(d.weeklyHoursValue(0.29),0.29);
+});
+test('leadership separately reviews volunteers, controls hours, and reports respect role and attendance scope',async()=>{
+ const m=memory();try{
+ m.seed('volunteers','mem',{name:'Volunteer',batch:2017,joinedDate:'2018-06-01',leftDate:'2018-06-07'});
+ m.seed('volunteers','other',{name:'Other',batch:2017});
+ m.seed('events','event',{title:'Camp',eventDate:'2018-06-02',endDate:'2018-06-03'});
+ m.seed('attendance','a',{eventId:'event',volunteerId:'mem',present:true,date:'2018-06-02'});
+ m.seed('attendance','b',{eventId:'event',volunteerId:'other',present:true,date:'2018-06-02'});
+ await assert.rejects(api.act('serviceHoursDefault',{weeklyHours:5},vp),/Access denied/);
+ await assert.rejects(api.act('serviceReview',{volunteerId:'mem',role:'super_admin',comment:'Pretend review'},president),/another role/);
+ await api.act('serviceHoursDefault',{weeklyHours:5},admin);
+ await api.act('serviceHoursMember',{volunteerId:'mem',weeklyHours:4},president);
+ await api.act('serviceReview',{volunteerId:'mem',role:'president',comment:'Good participation'},president);
+ await api.act('serviceReview',{volunteerId:'mem',role:'super_admin',comment:'Verified service'},admin);
+ const r=await api.act('volunteerServiceReport',{volunteerId:'mem'},alumni);
+ assert.equal(r.defaultHours,5);assert.equal(r.weeklyHours,4);assert.equal(r.totalHours,28);assert.equal(r.reviews.president.uid,'p');assert.equal(r.reviews.super_admin.uid,'s');assert.equal(r.events.length,1);
+ await assert.rejects(api.act('volunteerServiceReport',{volunteerId:'mem'},actor('t','treasurer')),/Access denied/);
+ assert.equal((await api.act('attendanceForEvent',{eventId:'event'},alumni)).length,2);
+ await api.act('serviceHoursMember',{volunteerId:'mem',weeklyHours:null},admin);
+ const updated=await api.act('volunteerServiceReport',{volunteerId:'mem'},admin);assert.equal(updated.regularHours,5);assert.equal(updated.totalHours,29);
  }finally{m.restore()}
 });

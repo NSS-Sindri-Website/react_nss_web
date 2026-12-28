@@ -1,34 +1,37 @@
-import React from "react";
+import React,{lazy,Suspense} from "react";
 import Home from "./Conponent/Homecompo";
 import { BrowserRouter, Route, Routes, useLocation, Navigate } from "react-router-dom";
-import NssAdmin from './NssAdmin';
+import NssLoading from './NssLoading';
 import {PublicPeople,PublicEvents,PublicGallery,PublicVerify} from './NssPublic';
 import AboutPage from "./Conponent/AboutPage";
-import Eventsdiscription from "./Conponent/Eventsdiscription";
-import GalleryFullPage from "./GalleryFullPage";
 import TermAndCondition from "./TermAndCondition";
 import ContactUs from "./ContactUs";
 import Navbar from "./Conponent/Navbar";
-
 import Policy from "./Conponent/Policy";
 import WebTechMembers from "./Conponent/WebTechMembers";
-import Members from "./Conponent/Members";
 import Footer from "./Conponent/Footer";
-import M17 from "./Conponent/M17";
-import M18 from "./Conponent/M18";
-import M19 from "./Conponent/M19";
-import M20 from "./Conponent/M20";
-import M21 from "./Conponent/M21";
-import M22 from "./Conponent/M22";
-import M23 from "./Conponent/M23";
-import E19 from "./Conponent/E19";
-import E20 from "./Conponent/E20";
-import E21 from "./Conponent/E21";
-import E22 from "./Conponent/E22";
-import E23 from "./Conponent/E23";
-import E24 from "./Conponent/E24";
-import E25 from "./Conponent/E25";
-import E26 from "./Conponent/E26";
+
+const NssAdmin=lazy(()=>import('./NssAdmin'));
+const Eventsdiscription=lazy(()=>import("./Conponent/Eventsdiscription"));
+const GalleryFullPage=lazy(()=>import("./GalleryFullPage"));
+const Members=lazy(()=>import("./Conponent/Members"));
+const M17=lazy(()=>import("./Conponent/M17"));
+const M18=lazy(()=>import("./Conponent/M18"));
+const M19=lazy(()=>import("./Conponent/M19"));
+const M20=lazy(()=>import("./Conponent/M20"));
+const M21=lazy(()=>import("./Conponent/M21"));
+const M22=lazy(()=>import("./Conponent/M22"));
+const M23=lazy(()=>import("./Conponent/M23"));
+const E19=lazy(()=>import("./Conponent/E19"));
+const E20=lazy(()=>import("./Conponent/E20"));
+const E21=lazy(()=>import("./Conponent/E21"));
+const E22=lazy(()=>import("./Conponent/E22"));
+const E23=lazy(()=>import("./Conponent/E23"));
+const E24=lazy(()=>import("./Conponent/E24"));
+const E25=lazy(()=>import("./Conponent/E25"));
+const E26=lazy(()=>import("./Conponent/E26"));
+
+
 function SiteRoutes() {
   const location=useLocation();
   if(location.pathname==='/admin')return <Navigate to="/nss-admin" replace/>;
@@ -68,7 +71,7 @@ function SiteRoutes() {
     </div>
   );
 }
-function Routelinkas(){return <BrowserRouter><SiteRoutes/></BrowserRouter>}
+function Routelinkas(){return <BrowserRouter><Suspense fallback={<NssLoading label='Loading NSS workspace...'/>}><SiteRoutes/></Suspense></BrowserRouter>}
 
 export default Routelinkas;
 

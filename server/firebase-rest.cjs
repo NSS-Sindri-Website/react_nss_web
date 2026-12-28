@@ -40,6 +40,12 @@ async function request(method,resource,body){
 }
 async function get(collection,id){let r=await request('GET',name(collection,id));return r?fromDocument(r):null;}
 async function list(collection,max=3000){let pageToken='',rows=[];do{const r=await request('GET',collectionName(collection)+'?'+new URLSearchParams({pageSize:'300',...(pageToken?{pageToken}:{})}));rows.push(...(r?.documents||[]).map(fromDocument));pageToken=r?.nextPageToken||'';invariant(rows.length<=max,'Collection exceeds safe report limit',413);}while(pageToken);return rows;}
+async function whereEqual(collection,field,equals,max=3000){
+ invariant(/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(field),'Invalid query field');
+ const parent=collectionName(collection).replace(/\/[^/]+$/,'');
+ const response=await request('POST',parent+':runQuery',{structuredQuery:{from:[{collectionId:collection}],where:{fieldFilter:{field:{fieldPath:field},op:'EQUAL',value:value(equals)}},limit:max+1}});
+ const result=(response||[]).filter(x=>x.document).map(x=>fromDocument(x.document));invariant(result.length<=max,'Collection exceeds safe report limit',413);return result;
+}
 function create(collection,id,data){return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{exists:false}};}
 function replace(collection,id,data,updateTime){invariant(updateTime,'An update requires a verified previous version',409);return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{updateTime}};}
 async function commit(writes){invariant(Array.isArray(writes)&&writes.length>0&&writes.length<=450,'Invalid number of writes');return request('POST',config().base+':commit',{writes});}
@@ -51,4 +57,4 @@ async function verifyIdToken(token){
  const body=await response.json(),u=body.users?.[0];invariant(u&&u.localId&&u.emailVerified===true&&!u.disabled,'A verified active email is required',403);
  return {uid:u.localId,email:u.email,name:u.displayName||u.email};
 }
-module.exports={config,fields,decode,fromDocument,name,collectionName,get,list,create,replace,commit,verifyIdToken};
+module.exports={config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,commit,verifyIdToken};

@@ -112,6 +112,32 @@ function linkedinUrl(value) {
   if(!value)return '';let u;try{u=new URL(value);}catch{throw new DomainError('Invalid LinkedIn URL');}
   invariant(u.protocol==='https:'&&['linkedin.com','www.linkedin.com','in.linkedin.com'].includes(u.hostname)&&u.pathname.startsWith('/in/')&&!u.username&&!u.password,'Use a LinkedIn profile link');return u.toString();
 }
+const istFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'});
+function dateIST(at=new Date()){const parts=Object.fromEntries(istFormatter.formatToParts(at).map(x=>[x.type,x.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
+function membershipWindow(member){
+ const batch=Number(member.batch);invariant(Number.isInteger(batch)&&batch>=1900&&batch<=2200,'Invalid batch year');
+ const joinedDate=member.joinedDate?isoDate(member.joinedDate):String(batch+1)+'-06-01';
+ const leftDate=member.leftDate?isoDate(member.leftDate):String(batch+4)+'-06-30';
+ invariant(joinedDate<=leftDate,'Leaving date must be on or after joining date');
+ return {joinedDate,leftDate};
+}
+function eligibleMember(member,date){if(member.archived||!date)return false;const window=membershipWindow(member);return window.joinedDate<=date&&date<=window.leftDate;}
+function strengthReport(members,date=dateIST()){isoDate(date);const groups=new Map();for(const member of members){if(member.archived)continue;const batch=Number(member.batch),window=membershipWindow(member);const row=groups.get(batch)||{batch,total:0,current:0,notYetJoined:0,completed:0};row.total++;if(date<window.joinedDate)row.notYetJoined++;else if(date>window.leftDate)row.completed++;else row.current++;groups.set(batch,row);}
+ const batches=[...groups.values()].sort((a,b)=>b.batch-a.batch);const totals=batches.reduce((out,r)=>({total:out.total+r.total,current:out.current+r.current,notYetJoined:out.notYetJoined+r.notYetJoined,completed:out.completed+r.completed}),{total:0,current:0,notYetJoined:0,completed:0});return {asOf:date,...totals,batches};
+}
+function weeklyHoursValue(value){invariant(typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=168&&Math.abs(Math.round(value*100)-value*100)<1e-7,'Weekly hours must be between 0 and 168, with at most two decimal places');return value;}
+const daysBetween=(from,to)=>Math.max(0,Math.round((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000)+1);
+const roundHours=v=>Math.round(v*100)/100;
+function volunteerServiceReport({member,events=[],attendance=[],defaultHours=3,service={},asOf=dateIST()}){
+ isoDate(asOf);const window=membershipWindow(member),through=asOf<window.leftDate?asOf:window.leftDate;
+ const durationDays=daysBetween(window.joinedDate,window.leftDate),elapsedDays=daysBetween(window.joinedDate,through),completedWeeks=Math.floor(elapsedDays/7);
+ const weeklyHours=weeklyHoursValue(service.weeklyHours??defaultHours),regularHours=roundHours(completedWeeks*weeklyHours);
+ const byEvent=new Map(attendance.filter(a=>a.volunteerId===member.id).sort((a,b)=>String(a.version||'').localeCompare(String(b.version||''))).map(a=>[a.eventId,a]));
+ const attended=[];for(const event of events){const record=byEvent.get(event.id);if(record?.present!==true||event.archived||event.status==='cancelled'||!event.eventDate||!eligibleMember(member,event.eventDate)||event.eventDate>asOf)continue;
+  const from=isoDate(event.eventDate),end=isoDate(event.endDate||from);if(end<from)continue;const cutoff=[end,through].sort()[0],days=daysBetween(from,cutoff);if(!days)continue;attended.push({id:event.id,title:event.title,eventDate:from,endDate:end,countedThrough:cutoff,days,hours:days*12});}
+ attended.sort((a,b)=>a.eventDate.localeCompare(b.eventDate));const eventHours=attended.reduce((n,e)=>n+e.hours,0);
+ return {member:{id:member.id,name:member.name,batch:member.batch,branch:member.branch||'',rollNumber:member.rollNumber||'',nssRole:member.nssRole||'',...window},asOf,through,durationDays,elapsedDays,completedWeeks,defaultHours,weeklyHours,memberOverride:service.weeklyHours??null,regularHours,eventHours,totalHours:roundHours(regularHours+eventHours),events:attended,reviews:service.reviews||{}};
+}
 function effectiveMembership(batch,stored='',at=new Date()){
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(at);
  const fields=Object.fromEntries(date.map(x=>[x.type,x.value])),cutoff=Number(fields.year)-(Number(fields.month)>=7?4:5);
@@ -121,4 +147,4 @@ function publicVolunteer(v) {
   if(v.published!==true||v.archived===true)return null;
   return {id:v.id,name:v.name,batch:v.batch,membershipStatus:effectiveMembership(v.batch,v.membershipStatus),nssRole:v.nssRole||'',photoUrl:v.photoUrl||'',assetPath:v.assetPath||null,order:v.order||0,linkedinUrl:v.publicLinkedin===true?v.linkedinUrl||'':'',careerStatus:v.publicCareer===true?v.careerStatus||'':'',organization:v.publicCareer===true?v.organization||'':'',careerRole:v.publicCareer===true?v.careerRole||'':''};
 }
-module.exports={effectiveMembership,ROLES,PERMISSIONS,DomainError,invariant,hasPermission,requirePermission,isoDate,termForDate,termBounds,money,cleanText,validRoles,makeApprovalRecord,approveRecord,resubmitRecord,paymentFromBill,report,certificateId,driveUrl,linkedinUrl,publicVolunteer};
+module.exports={weeklyHoursValue,volunteerServiceReport,dateIST,membershipWindow,eligibleMember,strengthReport,effectiveMembership,ROLES,PERMISSIONS,DomainError,invariant,hasPermission,requirePermission,isoDate,termForDate,termBounds,money,cleanText,validRoles,makeApprovalRecord,approveRecord,resubmitRecord,paymentFromBill,report,certificateId,driveUrl,linkedinUrl,publicVolunteer};
