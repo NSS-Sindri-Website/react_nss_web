@@ -1,6 +1,6 @@
 import React from "react";
 import Home from "./Conponent/Homecompo";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, Navigate } from "react-router-dom";
 import NssAdmin from './NssAdmin';
 import {PublicPeople,PublicEvents,PublicGallery,PublicVerify} from './NssPublic';
 import AboutPage from "./Conponent/AboutPage";
@@ -31,7 +31,9 @@ import E25 from "./Conponent/E25";
 import E26 from "./Conponent/E26";
 function SiteRoutes() {
   const location=useLocation();
-  if(location.pathname==='/admin'||location.pathname.startsWith('/admin/'))return <NssAdmin/>;
+  if(location.pathname==='/admin')return <Navigate to="/nss-admin" replace/>;
+  if(location.pathname==='/nss-admin'||location.pathname.startsWith('/nss-admin/'))return <NssAdmin key="admin" portal="admin"/>
+  if(location.pathname==='/nss-user'||location.pathname.startsWith('/nss-user/'))return <NssAdmin key="user" portal="user"/>;
   return (
     <div>
         <Navbar />

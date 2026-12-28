@@ -7,7 +7,7 @@ This release is intended for the `uat` branch and Vercel **Preview → uat** onl
 - Existing Firebase project: `nss-bit-sindri`. Firestore data lives under `nssWorkspaces/uat`; existing Realtime Database contact data is not migrated or modified.
 - Configure the server environment variables listed in `.env.example`. Keep the service account JSON (base64) and Cloudinary secret in encrypted Vercel environment variables. Never commit either credential.
 - The Firebase email/password provider must be enabled; client Firestore rules should remain closed. The server service account requires Firestore data read/write, not project owner or editor privileges. The namespace is enforced by application configuration, not IAM per-document filtering.
-- Set `NSS_BOOTSTRAP_EMAIL` to the authorized NSS Gmail account. Register that email from `/admin`, verify the email and sign in. The first verified login creates the initial Super Admin. Invite an individual President, Treasurer and other role holders before testing approvals; approvers must be distinct from the applicant and each other.
+- Set `NSS_BOOTSTRAP_EMAIL` to the authorized NSS Gmail account. Register that email from `/nss-admin`, verify the email and sign in. The first verified login creates the initial Super Admin. Create the permanent President and office role IDs in Users & access; approvers must be distinct accounts from the applicant and each other.
 - Keep Cloudinary receipt assets authenticated; banner assets are public by design. Current per-file request limit is 2.6 MB, so use compressed media and receipts. The Cloudinary account may impose additional format and delivery limits, including PDF delivery.
 
 ## Migration
@@ -27,3 +27,9 @@ The migration panel is Super Admin-only. It imports a pinned baseline, verifies 
 ## Local tests
 
 `node --test server/*.test.cjs migration/*.test.cjs` verifies domain logic and migration integrity. Run `npm ci` and `npm run build` against the actual repository with its package lock and assets before acceptance; these tests do not replace a deployed browser/integration test.
+
+## Office-role handover
+
+- `/nss-admin`: verified Super Admin email and permanent President ID. `/nss-user`: all other fixed office-role IDs. Neither portal nor `/verify` is advertised in public navigation. The previous `/admin` path redirects.
+- President and Super Admin create and rotate office credentials, except the Super Admin must create or transfer the President office; the President can rotate their own password without changing holder or term. The Super Admin remains a verified Firebase email account; reset uses email.
+- Role passwords are salted scrypt hashes in a separate Firestore collection. Session tokens are random, stored as hashes, expire after eight hours, and are invalidated by rotation, logout or a new login. Five incorrect attempts cause a 15-minute account lockout. Role identities persist across terms; audit history retains the actor name at action time. Role holders must not share credentials concurrently.
