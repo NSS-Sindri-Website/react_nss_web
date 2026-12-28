@@ -1,0 +1,118 @@
+'use strict';
+
+const ROLES = Object.freeze(['super_admin','president','secretary','treasurer','content_manager','alumni_incharge','auditor','event_manager']);
+const PERMISSIONS = Object.freeze({
+  content: ['super_admin','president','secretary','content_manager'],
+  volunteers: ['super_admin','president','alumni_incharge'],
+  financeRead: ['super_admin','president','treasurer','secretary','auditor'],
+  financeWrite: ['super_admin','treasurer'],
+  approval: ['president','super_admin'],
+  certificates: ['super_admin','president','alumni_incharge'],
+  exportRequest: ['super_admin','president','alumni_incharge'],
+  users: ['super_admin'],
+  passwordReset: ['super_admin','president'],
+  banners: ['super_admin','president','event_manager'],
+});
+
+class DomainError extends Error {
+  constructor(message, status=400) { super(message); this.status=status; }
+}
+const invariant = (condition,message,status) => { if (!condition) throw new DomainError(message,status); };
+function hasPermission(actor, permission) {
+  return Boolean(actor && actor.active === true && Array.isArray(actor.roles) && (PERMISSIONS[permission] || []).some(r=>actor.roles.includes(r)));
+}
+function requirePermission(actor,permission) { invariant(hasPermission(actor,permission),'Access denied',403); }
+function isoDate(value) {
+  invariant(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value),'Date must be YYYY-MM-DD');
+  const d = new Date(`${value}T00:00:00.000Z`);
+  invariant(!Number.isNaN(d.getTime()) && d.toISOString().slice(0,10)===value,'Invalid calendar date');
+  return value;
+}
+function termForDate(value, startMonth=4) {
+  const s=isoDate(value);
+  invariant(Number.isInteger(startMonth)&&startMonth>=1&&startMonth<=12,'Invalid term start month');
+  const [year,month]=s.split('-').map(Number);
+  const y=month>=startMonth?year:year-1;
+  return `${y}-${y+1}`;
+}
+function termBounds(term,startMonth=4) {
+  invariant(/^\d{4}-\d{4}$/.test(term),'Invalid term');
+  const [year,end]=term.split('-').map(Number);
+  invariant(end===year+1&&Number.isInteger(startMonth)&&startMonth>=1&&startMonth<=12,'Invalid term');
+  return {from:`${year}-${String(startMonth).padStart(2,'0')}-01`,to:new Date(Date.UTC(end,startMonth-1,0)).toISOString().slice(0,10)};
+}
+function money(value,{allowZero=false}={}) {
+  invariant(Number.isSafeInteger(value) && (allowZero?value>=0:value>0),'Amount must be positive whole paise');
+  return value;
+}
+function cleanText(value,max=1024,required=false) {
+  invariant(typeof value==='string','Invalid text');
+  const s=value.trim(); invariant(s.length<=max&&(!required||s.length>0),'Invalid text length'); return s;
+}
+function validRoles(roles) { invariant(Array.isArray(roles)&&roles.length&&roles.every(r=>ROLES.includes(r)),'Invalid role'); return [...new Set(roles)]; }
+function makeApprovalRecord({kind,id,createdBy,now,details}) {
+  invariant(['bill','event_budget','certificate','export','term_close'].includes(kind),'Invalid approval type');
+  invariant(id&&createdBy&&now,'Missing approval identifiers');
+  return {kind,id,createdBy,createdAt:now,details,revision:1,status:'pending_president',approvals:[],history:[{action:'submitted',uid:createdBy,at:now}]};
+}
+function approveRecord(record,actor,{decision,remarks='',at}) {
+  requirePermission(actor,'approval');
+  invariant(record&&['pending_president','pending_super_admin'].includes(record.status),'Record is not awaiting approval',409);
+  invariant(actor.uid&&actor.uid!==record.createdBy,'An applicant cannot approve their own request',403);
+  invariant(['approve','reject'].includes(decision),'Invalid decision');
+  const role=record.status==='pending_president'?'president':'super_admin';
+  invariant(actor.roles.includes(role),'This stage belongs to another approver',403);
+  invariant(!record.approvals.some(a=>a.uid===actor.uid),'Two different users must approve',403);
+  const comment=cleanText(remarks,2000,decision==='reject');
+  const a={uid:actor.uid,name:cleanText(actor.name||actor.email||'Authorized user',150,true),role,decision,remarks:comment,at};
+  const status=decision==='reject'?'changes_requested':role==='president'?'pending_super_admin':'approved';
+  return {...record,status,approvals:[...record.approvals,a],history:[...record.history,{...a,action:decision}],updatedAt:at};
+}
+function resubmitRecord(record,actor,details,at) {
+  invariant(record.status==='changes_requested','Only rejected requests may be resubmitted',409);
+  invariant(actor.active&&record.createdBy===actor.uid,'Only the original submitter can resubmit',403);
+  return {...record,details,revision:record.revision+1,status:'pending_president',approvals:[],history:[...record.history,{action:'resubmitted',uid:actor.uid,at}],updatedAt:at};
+}
+function paymentFromBill(record,actor,{id,paidDate,mode,reference='',at}) {
+  requirePermission(actor,'financeWrite');
+  invariant(record.kind==='bill'&&record.status==='approved','Both approvals are required before recording payment',409);
+  invariant(!record.paymentId,'Payment was already posted',409);
+  const d=record.details;
+  return {id,kind:'expense',billId:record.id,eventId:d.eventId||null,category:d.category,description:d.description,amountPaise:money(d.amountPaise),date:isoDate(paidDate),mode:cleanText(mode,30,true),reference:cleanText(reference,150),status:'posted',createdBy:actor.uid,createdAt:at};
+}
+function report({events=[],ledger=[],approvals=[],from,to,openingPaise=0}) {
+  isoDate(from); isoDate(to); invariant(from<=to,'Report range is inverted');
+  let opening=money(openingPaise,{allowZero:true}),received=0,spent=0;const incomeBySource=Object.create(null),expenseByEvent=Object.create(null),expenseByCategory=Object.create(null);
+  for (const t of ledger) {
+    if(t.status!=='posted')continue; const amount=money(t.amountPaise),date=isoDate(t.date),direction=t.kind==='income'?1:t.kind==='expense'?-1:0;
+    invariant(direction!==0,'Invalid posted transaction');
+    if(date<from){opening+=direction*amount;continue;} if(date>to)continue;
+    if(direction===1){received+=amount;const key=t.category||'Other';incomeBySource[key]=(incomeBySource[key]||0)+amount;}
+    else {spent+=amount;const event=t.eventId||'general',category=t.category||'Other';expenseByEvent[event]=(expenseByEvent[event]||0)+amount;expenseByCategory[category]=(expenseByCategory[category]||0)+amount;}
+  }
+  const selected=events.filter(e=>e.eventDate&&e.eventDate>=from&&e.eventDate<=to&&e.status!=='cancelled');
+  const included=events.filter(e=>selected.includes(e)||Object.hasOwn(expenseByEvent,e.id));
+  const breakdown=included.map(e=>({id:e.id,title:e.title,eventDate:e.eventDate||'',inPeriod:selected.includes(e),budgetPaise:(e.approvedBudgetItems||[]).reduce((a,x)=>a+money(x.amountPaise,{allowZero:true}),0),spentPaise:expenseByEvent[e.id]||0}));
+  for(const [id,amount] of Object.entries(expenseByEvent))if(!breakdown.some(x=>x.id===id))breakdown.push({id,title:id==='general'?'General expenses':'Unlinked historical event',eventDate:'',inPeriod:false,budgetPaise:0,spentPaise:amount});
+  const transactions=ledger.filter(t=>t.status==='posted'&&t.date>=from&&t.date<=to).map(t=>({id:t.id,date:t.date,kind:t.kind,category:t.category||'',description:t.description||'',payer:t.payer||'',eventTitle:events.find(e=>e.id===t.eventId)?.title||'',amountPaise:t.amountPaise,mode:t.mode||'',reference:t.reference||''})).sort((a,b)=>a.date.localeCompare(b.date));
+  const eventDetails=breakdown.flatMap(e=>{const by=new Map();const source=events.find(x=>x.id===e.id);for(const x of source?.approvedBudgetItems||[]){const a=by.get(x.category)||{event:e.title,category:x.category,budgetPaise:0,spentPaise:0};a.budgetPaise+=x.amountPaise;by.set(x.category,a);}for(const t of ledger.filter(t=>t.status==='posted'&&t.kind==='expense'&&t.date>=from&&t.date<=to&&(t.eventId||'general')===e.id)){const key=t.category||'Other',a=by.get(key)||{event:e.title,category:key,budgetPaise:0,spentPaise:0};a.spentPaise+=t.amountPaise;by.set(key,a);}return [...by.values()].map(x=>({...x,variancePaise:x.budgetPaise-x.spentPaise}));});
+  const outstanding=approvals.filter(r=>r.kind==='bill'&&!r.paymentId&&r.status!=='changes_requested'&&r.details?.date>=from&&r.details.date<=to).map(r=>({id:r.id,eventTitle:events.find(e=>e.id===r.details.eventId)?.title||'General',description:r.details.description,amountPaise:r.details.amountPaise,date:r.details.date,status:r.status}));
+  return {from,to,openingPaise:opening,incomePaise:received,spentPaise:spent,closingPaise:opening+received-spent,eventsCount:selected.length,incomeBySource,expenseByEvent,expenseByCategory,breakdown,eventDetails,transactions,outstanding,undatedEvents:events.filter(e=>!e.eventDate).length};
+}
+function certificateId(batch,sequence) {
+  invariant(Number.isInteger(batch)&&batch>=1900&&batch<=2200&&Number.isInteger(sequence)&&sequence>0&&sequence<=999999,'Invalid certificate sequence');
+  return `NSS-BITS-${batch}-${String(sequence).padStart(5,'0')}`;
+}
+function driveUrl(value) {
+  let u;try{u=new URL(value);}catch{throw new DomainError('Invalid certificate URL');}
+  invariant(u.protocol==='https:'&&u.hostname==='drive.google.com'&&!u.username&&!u.password&&u.pathname.startsWith('/file/d/'),'Certificate needs a Google Drive file link');return u.toString();
+}
+function linkedinUrl(value) {
+  if(!value)return '';let u;try{u=new URL(value);}catch{throw new DomainError('Invalid LinkedIn URL');}
+  invariant(u.protocol==='https:'&&['linkedin.com','www.linkedin.com','in.linkedin.com'].includes(u.hostname)&&u.pathname.startsWith('/in/')&&!u.username&&!u.password,'Use a LinkedIn profile link');return u.toString();
+}
+function publicVolunteer(v) {
+  if(v.published!==true||v.archived===true)return null;
+  return {id:v.id,name:v.name,batch:v.batch,nssRole:v.nssRole||'',photoUrl:v.photoUrl||'',assetPath:v.assetPath||null,order:v.order||0,linkedinUrl:v.publicLinkedin===true?v.linkedinUrl||'':'',careerStatus:v.publicCareer===true?v.careerStatus||'':'',organization:v.publicCareer===true?v.organization||'':'',careerRole:v.publicCareer===true?v.careerRole||'':''};
+}
+module.exports={ROLES,PERMISSIONS,DomainError,invariant,hasPermission,requirePermission,isoDate,termForDate,termBounds,money,cleanText,validRoles,makeApprovalRecord,approveRecord,resubmitRecord,paymentFromBill,report,certificateId,driveUrl,linkedinUrl,publicVolunteer};

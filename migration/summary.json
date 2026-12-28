@@ -1,0 +1,14 @@
+{
+  "baselineCommit": "de560855038793ed7a0d0f1ff4c190eeeffe2cbb",
+  "assets": 367,
+  "members": 305,
+  "events": 52,
+  "gallery": 64,
+  "postBearers": 44,
+  "issues": 10,
+  "datesResolved": 51,
+  "datesUnresolved": 1,
+  "legacySessionMismatches": 33,
+  "legacyAggregateEntries": 149,
+  "legacyAggregateReview": 29
+}

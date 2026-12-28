@@ -1,0 +1,9 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {bannerData,activeBanners,instant}=require('./banner.cjs');
+const {hasPermission}=require('./nss-domain.cjs');
+const {act}=require('./nss-api.cjs');
+const draft={title:'Blood donation camp',startLocal:'2027-01-01T09:00',endLocal:'2027-01-02T09:00',animation:'slide',published:true};
+test('banner schedule uses IST and excludes expired, draft and archived records',()=>{assert.equal(instant(draft.startLocal),'2027-01-01T03:30:00.000Z');assert.throws(()=>instant('2027-02-30T09:00'));const row={...bannerData(draft),id:'a',updatedAt:'2026-12-28T06:00:00Z'};assert.equal(activeBanners([row],row.startsAt).length,1);assert.equal(activeBanners([row],row.endsAt).length,0);assert.equal(activeBanners([{...row,archived:true},{...row,published:false}],row.startsAt).length,0);});
+test('banner restricts media purpose and unsafe links',()=>{assert.throws(()=>bannerData({...draft,link:'javascript:alert(1)'}));assert.throws(()=>bannerData(draft,{access:'authenticated',resource:'image',purpose:'banner',url:'https://example.com/a.png'}));assert.equal(bannerData(draft,{access:'upload',resource:'video',purpose:'banner',url:'https://example.com/a.mp4'}).mediaType,'video');});
+test('password reset and announcement permissions are independent and enforced by API',async()=>{const actor=roles=>({uid:'x',active:true,roles});for(const role of ['president','super_admin']){assert.equal(hasPermission(actor([role]),'passwordReset'),true);assert.equal(hasPermission(actor([role]),'banners'),true);}assert.equal(hasPermission(actor(['event_manager']),'banners'),true);assert.equal(hasPermission(actor(['event_manager']),'passwordReset'),false);assert.equal(hasPermission(actor(['event_manager']),'financeWrite'),false);await assert.rejects(act('passwordReset',{id:'any'},actor(['treasurer'])),e=>e.status===403);await assert.rejects(act('bannerUpload',{},actor(['auditor'])),e=>e.status===403);});

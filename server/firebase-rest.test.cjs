@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const rest=require('./firebase-rest.cjs');
+test('Firestore serialization preserves whole paise, nested fields and null',()=>{const data={amountPaise:12345,active:true,roles:['president'],details:{event:null,remarks:'verified'}};const wire={name:'projects/p/databases/(default)/documents/nssWorkspaces/uat/test/x',fields:rest.fields(data),updateTime:'v1'};assert.deepEqual(rest.fromDocument(wire),{id:'x',data,updateTime:'v1'});});
+test('server refuses unconfigured Firebase service credentials',()=>{const old=process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64;delete process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64;try{assert.throws(()=>rest.config(),/not configured/);}finally{if(old!==undefined)process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64=old;}});

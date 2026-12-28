@@ -1,0 +1,66 @@
+[
+  {
+    "origin": "src/Conponent/M22.js#2",
+    "reference": "images/2k22/Aman Singh.jpeg",
+    "candidates": [
+      "public/images/2K22/Aman Singh.jpeg"
+    ],
+    "status": "case-mismatch"
+  },
+  {
+    "origin": "src/Conponent/M23.js#17",
+    "reference": "images/2k23/av.jpg",
+    "candidates": [],
+    "status": "missing"
+  },
+  {
+    "origin": "src/Conponent/M23.js#22",
+    "reference": "images/2k23/Pawan Kumar.jpg",
+    "candidates": [],
+    "status": "missing"
+  },
+  {
+    "origin": "src/Conponent/M23.js#47",
+    "reference": "images/2k23/Akash Pandey.jpg",
+    "candidates": [],
+    "status": "missing"
+  },
+  {
+    "origin": "src/Conponent/M23.js#48",
+    "reference": "images/2k23/av.jpg",
+    "candidates": [],
+    "status": "missing"
+  },
+  {
+    "origin": "src/Conponent/M23.js#49",
+    "reference": "images/2k23/Alok Singh NSS.jpg",
+    "candidates": [],
+    "status": "missing"
+  },
+  {
+    "origin": "src/Conponent/M23.js#50",
+    "reference": "images/2k23/MD KAIF ALAM_.jpg",
+    "candidates": [],
+    "status": "missing"
+  },
+  {
+    "origin": "GalleryFullPage.js#13",
+    "reference": "images/Events/sam1.jpg",
+    "candidates": [
+      "public/images/Events/Sam1.jpg"
+    ],
+    "status": "case-mismatch"
+  },
+  {
+    "origin": "GalleryFullPage.js#17",
+    "reference": "images/sam2.jpg",
+    "candidates": [],
+    "status": "missing"
+  },
+  {
+    "origin": "GalleryFullPage.js#51",
+    "reference": "images/Events/bk1.jpg",
+    "candidates": [],
+    "status": "missing"
+  }
+]

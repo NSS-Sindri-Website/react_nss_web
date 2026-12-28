@@ -1,0 +1,54 @@
+'use strict';
+// Server-side only. No service credentials are sent to browser code.
+const crypto=require('node:crypto');
+const {DomainError,invariant}=require('./nss-domain.cjs');
+let cachedToken=null;
+function config(){
+  invariant(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'Firebase service account not configured',503);
+  let sa;try{sa=JSON.parse(Buffer.from(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'base64').toString('utf8'));}catch{throw new DomainError('Invalid Firebase configuration',503);}
+  invariant(sa.project_id==='nss-bit-sindri'&&sa.client_email&&sa.private_key,'Unexpected Firebase service account project',503);
+  const namespace=process.env.NSS_DATA_NAMESPACE||'uat';
+  invariant(/^[a-z][a-z0-9_-]{0,32}$/.test(namespace),'Invalid data namespace',503);
+  return {sa,namespace,base:`projects/${sa.project_id}/databases/(default)/documents`};
+}
+function signedAssertion(sa){
+ const now=Math.floor(Date.now()/1000), enc=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url');
+ const body=enc({alg:'RS256',typ:'JWT'})+'.'+enc({iss:sa.client_email,scope:'https://www.googleapis.com/auth/datastore',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600});
+ const signature=crypto.sign('RSA-SHA256',Buffer.from(body),sa.private_key).toString('base64url');return body+'.'+signature;
+}
+async function accessToken(){
+ const {sa}=config();if(cachedToken&&cachedToken.email===sa.client_email&&cachedToken.expires>Date.now()+60000)return cachedToken.token;
+ const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:signedAssertion(sa)})});
+ if(!r.ok)throw new DomainError('Firebase authentication unavailable',503);
+ const v=await r.json();cachedToken={email:sa.client_email,token:v.access_token,expires:Date.now()+v.expires_in*1000};return cachedToken.token;
+}
+function value(v){
+ if(v===null)return {nullValue:null};if(typeof v==='boolean')return {booleanValue:v};if(typeof v==='string')return {stringValue:v};
+ if(typeof v==='number'){invariant(Number.isFinite(v),'Invalid number');return Number.isSafeInteger(v)?{integerValue:String(v)}:{doubleValue:v};}
+ if(Array.isArray(v))return {arrayValue:{values:v.map(value)}};
+ if(typeof v==='object')return {mapValue:{fields:fields(v)}};throw new DomainError('Unsupported Firestore value');
+}
+function fields(v){return Object.fromEntries(Object.entries(v).filter(([,x])=>x!==undefined).map(([k,x])=>[k,value(x)]));}
+function decode(v){if('nullValue' in v)return null;if('stringValue' in v)return v.stringValue;if('booleanValue' in v)return v.booleanValue;if('integerValue' in v)return Number(v.integerValue);if('doubleValue' in v)return v.doubleValue;if('timestampValue' in v)return v.timestampValue;if('arrayValue' in v)return (v.arrayValue.values||[]).map(decode);if('mapValue' in v)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,decode(x)]));return null;}
+function fromDocument(d){return {data:Object.fromEntries(Object.entries(d.fields||{}).map(([k,v])=>[k,decode(v)])),updateTime:d.updateTime,id:d.name.split('/').pop()};}
+function name(collection,id){invariant(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(collection)&&typeof id==='string'&&/^[A-Za-z0-9_-]{1,150}$/.test(id),'Invalid collection or document key');const {base,namespace}=config();return `${base}/nssWorkspaces/${namespace}/${collection}/${id}`;}
+function collectionName(collection){return name(collection,'placeholder').replace(/\/placeholder$/,'');}
+async function request(method,resource,body){
+ const response=await fetch('https://firestore.googleapis.com/v1/'+resource,{method,headers:{Authorization:`Bearer ${await accessToken()}`,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ if(response.status===404)return null;if(!response.ok){if([409,412].includes(response.status))throw new DomainError('Record changed; reload before retry',409);throw new DomainError('Firebase request failed',response.status===403?403:503);}
+ return response.json();
+}
+async function get(collection,id){let r=await request('GET',name(collection,id));return r?fromDocument(r):null;}
+async function list(collection,max=3000){let pageToken='',rows=[];do{const r=await request('GET',collectionName(collection)+'?'+new URLSearchParams({pageSize:'300',...(pageToken?{pageToken}:{})}));rows.push(...(r?.documents||[]).map(fromDocument));pageToken=r?.nextPageToken||'';invariant(rows.length<=max,'Collection exceeds safe report limit',413);}while(pageToken);return rows;}
+function create(collection,id,data){return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{exists:false}};}
+function replace(collection,id,data,updateTime){invariant(updateTime,'An update requires a verified previous version',409);return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{updateTime}};}
+async function commit(writes){invariant(Array.isArray(writes)&&writes.length>0&&writes.length<=450,'Invalid number of writes');return request('POST',config().base+':commit',{writes});}
+async function verifyIdToken(token){
+ invariant(typeof token==='string'&&token.length<12000,'Invalid login token',401);
+ const key=process.env.NSS_FIREBASE_WEB_API_KEY;invariant(key,'Firebase web API key not configured',503);
+ const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
+ if(!response.ok)throw new DomainError('Session expired or invalid',401);
+ const body=await response.json(),u=body.users?.[0];invariant(u&&u.localId&&u.emailVerified===true&&!u.disabled,'A verified active email is required',403);
+ return {uid:u.localId,email:u.email,name:u.displayName||u.email};
+}
+module.exports={config,fields,decode,fromDocument,name,collectionName,get,list,create,replace,commit,verifyIdToken};

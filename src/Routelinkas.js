@@ -1,6 +1,8 @@
 import React from "react";
 import Home from "./Conponent/Homecompo";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import NssAdmin from './NssAdmin';
+import {PublicPeople,PublicEvents,PublicGallery,PublicVerify} from './NssPublic';
 import AboutPage from "./Conponent/AboutPage";
 import Eventsdiscription from "./Conponent/Eventsdiscription";
 import GalleryFullPage from "./GalleryFullPage";
@@ -27,41 +29,44 @@ import E23 from "./Conponent/E23";
 import E24 from "./Conponent/E24";
 import E25 from "./Conponent/E25";
 import E26 from "./Conponent/E26";
-function Routelinkas() {
+function SiteRoutes() {
+  const location=useLocation();
+  if(location.pathname==='/admin'||location.pathname.startsWith('/admin/'))return <NssAdmin/>;
   return (
     <div>
-      <BrowserRouter>
         <Navbar />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/AboutPage" element={<AboutPage />} />
-          <Route path="/Eventdiscription" element={<Eventsdiscription />} />
-          <Route path="/GalleryFullPage" element={<GalleryFullPage />} />
+          <Route path="/Eventdiscription" element={<PublicEvents Fallback={Eventsdiscription}/>} />
+          <Route path="/GalleryFullPage" element={<PublicGallery Fallback={GalleryFullPage}/>} />
           <Route path="/TermAndCondition" element={<TermAndCondition />} />
           <Route path="/ContactUs" element={<ContactUs />} />
           <Route path="/Policy" element={<Policy />} />
           <Route path="/WebTechMembers" element={<WebTechMembers />} />
-          <Route path="/Members" element={<Members />} />
-          <Route path="/M17" element={<M17 />} />
-          <Route path="/M18" element={<M18 />} />
-          <Route path="/M19" element={<M19 />} />
-          <Route path="/M20" element={<M20 />} />
-          <Route path="/M21" element={<M21 />} />
-          <Route path="/M22" element={<M22 />} />
-          <Route path="/M23" element={<M23 />} />
-          <Route path="/E19" element={<E19 />} />
-          <Route path="/E20" element={<E20 />} />
-          <Route path="/E21" element={<E21 />} />
-          <Route path="/E22" element={<E22 />} />
-          <Route path="/E23" element={<E23 />} />
-          <Route path="/E24" element={<E24 />} />
-          <Route path="/E25" element={<E25 />} />
-          <Route path="/E26" element={<E26 />} />
+          <Route path="/Members" element={<PublicPeople Fallback={Members}/>} />
+          <Route path="/M17" element={<PublicPeople batch={2017} Fallback={M17}/>} />
+          <Route path="/M18" element={<PublicPeople batch={2018} Fallback={M18}/>} />
+          <Route path="/M19" element={<PublicPeople batch={2019} Fallback={M19}/>} />
+          <Route path="/M20" element={<PublicPeople batch={2020} Fallback={M20}/>} />
+          <Route path="/M21" element={<PublicPeople batch={2021} Fallback={M21}/>} />
+          <Route path="/M22" element={<PublicPeople batch={2022} Fallback={M22}/>} />
+          <Route path="/M23" element={<PublicPeople batch={2023} Fallback={M23}/>} />
+          <Route path="/E19" element={<PublicEvents legacySession="2018-2019" Fallback={E19}/>} />
+          <Route path="/E20" element={<PublicEvents legacySession="2019-20" Fallback={E20}/>} />
+          <Route path="/E21" element={<PublicEvents legacySession="2020-21" Fallback={E21}/>} />
+          <Route path="/E22" element={<PublicEvents legacySession="2021-22" Fallback={E22}/>} />
+          <Route path="/E23" element={<PublicEvents legacySession="2022-23" Fallback={E23}/>} />
+          <Route path="/E24" element={<PublicEvents legacySession="2023-24" Fallback={E24}/>} />
+          <Route path="/E25" element={<PublicEvents legacySession="2024-25" Fallback={E25}/>} />
+          <Route path="/E26" element={<PublicEvents legacySession="2025-26" Fallback={E26}/>} />
+          <Route path="/verify" element={<PublicVerify/>}/>
         </Routes>
         <Footer />
-      </BrowserRouter>
     </div>
   );
 }
+function Routelinkas(){return <BrowserRouter><SiteRoutes/></BrowserRouter>}
 
 export default Routelinkas;
+

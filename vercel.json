@@ -1,0 +1,5 @@
+{
+  "rewrites": [{"source":"/((?!api/|static/|images/|.*\\.).*)","destination":"/index.html"}],
+  "headers": [{"source":"/admin(.*)","headers":[{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"Cache-Control","value":"no-store"}]}],
+  "functions":{"api/nss.js":{"maxDuration":60}}
+}
