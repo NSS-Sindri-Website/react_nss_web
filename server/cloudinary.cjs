@@ -12,11 +12,15 @@ async function upload(buffer,{id,filename,access='upload',resource='image'}={}){
  invariant(Buffer.isBuffer(buffer)&&buffer.length>0&&buffer.length<=10*1024*1024,'Image/file exceeds upload limit');
  invariant(/^nss\/[a-z0-9_/-]+$/.test(id),'Invalid asset ID');
  invariant(['upload','authenticated'].includes(access)&&['image','raw','video'].includes(resource),'Invalid storage type');
- const params={public_id:id,overwrite:'false',timestamp:String(Math.floor(Date.now()/1000)),type:access};
+ const parts=id.split('/');
+ invariant(parts.length>=4&&parts[1]===(process.env.NSS_DATA_NAMESPACE||'uat'),'Invalid asset namespace');
+ // Dynamic-folder mode separates asset_folder from the delivery public_id.
+ // Keep all API writes inside the explicitly authorized environment folder.
+ const params={asset_folder:parts.slice(0,2).join('/'),public_id:id,overwrite:'false',timestamp:String(Math.floor(Date.now()/1000)),type:access};
  const form=new FormData();for(const [k,v] of Object.entries(params))form.set(k,v);
  form.set('api_key',key);form.set('signature',signature(params,secret));form.set('file',new Blob([buffer]),filename||'upload');
  const r=await fetch(`https://api.cloudinary.com/v1_1/${cloud}/${resource}/upload`,{method:'POST',body:form});
- if(!r.ok)throw new DomainError('Cloudinary upload failed',503);
+ if(!r.ok)throw new DomainError(`Cloudinary upload failed (HTTP ${r.status})`,503);
  const body=await r.json();
  invariant(body.public_id===id&&body.type===access&&body.resource_type===resource,'Unexpected cloud asset response',503);
  invariant(body.bytes===buffer.length,'Cloud asset size does not match uploaded data',503);
