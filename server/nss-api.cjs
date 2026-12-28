@@ -38,7 +38,7 @@ async function sanitizeContent(c,v,old,actor){const base={order:int(Number(v.ord
  throw new DomainError('Unsupported resource');
 }
 const defaultCategories=['Refreshments','Transport','Printing & stationery','Medical supplies','Venue & equipment','Publicity','Other'];
-async function budgetCategories(){return [...new Set([...defaultCategories,...(await rows('budgetCategories')).map(r=>r.name),...(await rows('events')).flatMap(e=>(e.approvedBudgetItems||[]).map(i=>i.category)),...(await rows('ledger')).filter(r=>r.kind==='expense').map(r=>r.category)].filter(Boolean))];}
+async function budgetCategories(){const [categories,events,ledger]=await Promise.all([rows('budgetCategories'),rows('events'),rows('ledger')]);return [...new Set([...defaultCategories,...categories.map(r=>r.name),...events.flatMap(e=>(e.approvedBudgetItems||[]).map(i=>i.category)),...ledger.filter(r=>r.kind==='expense').map(r=>r.category)].filter(Boolean))];}
 function canonicalCategory(value,options){const input=str(value,150,true),match=options.find(x=>x.toLowerCase()===input.toLowerCase());invariant(match,'Select an approved expense category');return match;}
 function approvalPermission(kind){return ({bill:'financeWrite',event_budget:'financeWrite',certificate:'certificates',export:'exportRequest',term_close:'financeWrite'})[kind];}
 async function approvalDetails(kind,v,actor){requirePermission(actor,approvalPermission(kind));
@@ -97,7 +97,7 @@ async function publicContent(c,view){
  if(c==='banners'){invariant(!view,'Invalid banner view');return banner.activeBanners(await rows(c));}
  invariant(['events','gallery','volunteers','notices'].includes(c),'Unknown public resource',404);
  invariant(!view||(c==='volunteers'&&view==='leaders')||(['events','gallery'].includes(c)&&view==='compact'),'Invalid public view');
- const [migration,records]=await Promise.all([db.get('system','legacyMigration'),view==='leaders'?matching('volunteers','postBearer',true):rows(c)]);
+ const [migration,records]=await Promise.all([db.get('system','legacyMigration'),view==='leaders'?matching('volunteers','postBearer',true):matching(c,'published',true)]);
  invariant(migration?.data.complete,'Content migration is not ready',503);
  let result=records.filter(x=>x.published&&!x.archived).map(r=>publicFields(c,r)).sort((a,b)=>(a.order||0)-(b.order||0));
  if(view==='leaders')result=result.sort((a,b)=>(a.postBearerOrder??0)-(b.postBearerOrder??0));
@@ -141,7 +141,7 @@ async function act(action,v,actor){
  if(action==='resubmit'){const x=await required('approvals',v.id);const details=await approvalDetails(x.data.kind,v.details||{},actor);if(x.data.kind==='certificate')invariant(details.certificateId===x.data.details.certificateId&&details.volunteerId===x.data.details.volunteerId,'Reserved certificate ID and member cannot be changed');const record=d.resubmitRecord(x.data,actor,details,now());await db.commit([db.replace('approvals',x.id,record,x.updateTime),audit(actor,'resubmit','approvals',x.id)]);return record;}
  if(action==='attachment'){invariant(['ledger','approvals','documents'].includes(v.collection),'Invalid attachment context');const x=await required(v.collection,v.id);if(v.collection==='ledger')requirePermission(actor,'financeRead');if(v.collection==='documents')requirePermission(actor,'content');if(v.collection==='approvals')invariant(hasPermission(actor,'approval')||x.data.createdBy===actor.uid||(hasPermission(actor,'financeRead')&&['bill','event_budget','term_close'].includes(x.data.kind)),'Access denied',403);const attachments=v.collection==='approvals'?x.data.details?.attachments:x.data.attachments;invariant(Array.isArray(attachments)&&attachments.includes(v.assetId),'Attachment not in record',404);const asset=(await required('assets',v.assetId)).data;await db.commit([audit(actor,'attachment_download',v.collection,v.id)]);return {url:cloud.downloadUrl(asset)};}
  if(action==='pay'){const x=await required('approvals',v.id),id=`payment-${x.id}`,row=d.paymentFromBill(x.data,actor,{id,paidDate:v.date,mode:v.mode,reference:v.reference,at:now()});await db.commit([db.create('ledger',id,row),db.replace('approvals',x.id,{...x.data,paymentId:id,paidAt:row.createdAt},x.updateTime),audit(actor,'payment','ledger',id)]);return row;}
- if(action==='report'){requirePermission(actor,'financeRead');const range=v.term?d.termBounds(v.term):{from:v.from,to:v.to};return d.report({...range,events:await rows('events'),ledger:await rows('ledger'),approvals:await rows('approvals')});}
+ if(action==='report'){requirePermission(actor,'financeRead');const range=v.term?d.termBounds(v.term):{from:v.from,to:v.to};const [events,ledger,approvals]=await Promise.all([rows('events'),rows('ledger'),rows('approvals')]);return d.report({...range,events,ledger,approvals});}
  if(action==='exportDownload'){requirePermission(actor,'exportRequest');const x=await required('exportSnapshots',v.id);invariant(x.data.uid===actor.uid&&now()<x.data.expiresAt,'Export not available or expired',403);await db.commit([audit(actor,'download','exports',x.id)]);return x.data;}
  throw new DomainError('Unknown action',404);
 }

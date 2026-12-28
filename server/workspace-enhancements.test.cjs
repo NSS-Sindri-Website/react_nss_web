@@ -154,3 +154,35 @@ test('homepage API returns only published post bearers and bounded compact event
  await assert.rejects(api.publicContent('volunteers','compact'),/Invalid public view/);
  }finally{m.restore()}
 });
+
+test('synthetic portrait create, crop-save, fresh public refresh, stale-write denial and archive cleanup',async()=>{
+ const m=memory();try{
+  m.seed('system','legacyMigration',{complete:true});
+  m.seed('assets','fixture-image',{access:'upload',resource:'image',url:'https://example.invalid/synthetic.png'});
+  const draft={name:'QA Synthetic Volunteer',batch:2023,assetId:'fixture-image',published:true,postBearer:true,photoFit:'cover',photoX:50,photoY:35,photoZoom:1};
+  const created=await api.act('save',{collection:'volunteers',data:draft},admin);
+  const id=created.id,x=await db.get('volunteers',id);
+  const first=(await api.publicContent('volunteers','leaders')).find(v=>v.id===id);
+  assert.equal(first.photoZoom,1);assert.equal(first.photoY,35);
+  await api.act('save',{collection:'volunteers',id,version:x.updateTime,data:{...x.data,photoFit:'contain',photoX:36,photoY:67,photoZoom:1.35}},admin);
+  const refreshed=(await api.publicContent('volunteers')).find(v=>v.id===id);
+  assert.deepEqual([refreshed.photoFit,refreshed.photoX,refreshed.photoY,refreshed.photoZoom],['contain',36,67,1.35]);
+  assert.equal(refreshed.photoUrl,first.photoUrl);
+  const home=(await api.publicContent('volunteers','leaders')).find(v=>v.id===id);
+  assert.equal(home.photoZoom,1.35);
+  await assert.rejects(api.act('save',{collection:'volunteers',id,version:x.updateTime,data:draft},admin),/Record changed/);
+  await assert.rejects(api.act('save',{collection:'volunteers',id,data:draft},actor('t','treasurer')),/Access denied/);
+  const current=await db.get('volunteers',id);
+  await api.act('save',{collection:'volunteers',id,version:current.updateTime,data:{...current.data,archived:true,published:false}},admin);
+  assert.equal((await api.publicContent('volunteers')).length,0);
+  assert.equal((await api.publicContent('volunteers','leaders')).length,0);
+ }finally{m.data.clear();m.restore()}
+});
+test('public volunteer responses bypass stale cache; other public resources have bounded cache and private calls are no-store',async()=>{
+ const m=memory();try{m.seed('system','legacyMigration',{complete:true});const handler=require('../api/nss.js');
+ const invoke=async query=>{const headers={};let status,body;const res={setHeader:(k,v)=>headers[k]=v,status:n=>{status=n;return res},json:v=>{body=v;return res}};await handler({method:'GET',query,headers:{}},res);return {headers,status,body}};
+ for(const q of [{public:'volunteers'},{public:'volunteers',view:'leaders'}]){const r=await invoke(q);assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'no-store')}
+ const r=await invoke({public:'gallery'});assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'public, max-age=0, s-maxage=30, must-revalidate');
+ const denied=await invoke({collection:'volunteers'});assert.equal(denied.status,401);assert.equal(denied.headers['Cache-Control'],'no-store');
+ }finally{m.data.clear();m.restore()}
+});

@@ -2,7 +2,7 @@
 // Server-side only. No service credentials are sent to browser code.
 const crypto=require('node:crypto');
 const {DomainError,invariant}=require('./nss-domain.cjs');
-let cachedToken=null;
+let cachedToken=null;const pendingTokens=new Map();
 function config(){
   invariant(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'Firebase service account not configured',503);
   let sa;try{sa=JSON.parse(Buffer.from(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'base64').toString('utf8'));}catch{throw new DomainError('Invalid Firebase configuration',503);}
@@ -18,9 +18,13 @@ function signedAssertion(sa){
 }
 async function accessToken(){
  const {sa}=config();if(cachedToken&&cachedToken.email===sa.client_email&&cachedToken.expires>Date.now()+60000)return cachedToken.token;
- const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:signedAssertion(sa)})});
- if(!r.ok)throw new DomainError('Firebase authentication unavailable',503);
- const v=await r.json();cachedToken={email:sa.client_email,token:v.access_token,expires:Date.now()+v.expires_in*1000};return cachedToken.token;
+ if(pendingTokens.has(sa.client_email))return pendingTokens.get(sa.client_email);
+ const pending=(async()=>{
+  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:signedAssertion(sa)})});
+  if(!r.ok)throw new DomainError('Firebase authentication unavailable',503);
+  const v=await r.json();cachedToken={email:sa.client_email,token:v.access_token,expires:Date.now()+v.expires_in*1000};return cachedToken.token;
+ })().finally(()=>pendingTokens.delete(sa.client_email));
+ pendingTokens.set(sa.client_email,pending);return pending;
 }
 function value(v){
  if(v===null)return {nullValue:null};if(typeof v==='boolean')return {booleanValue:v};if(typeof v==='string')return {stringValue:v};
@@ -50,7 +54,7 @@ function create(collection,id,data){return {update:{name:name(collection,id),fie
 function replace(collection,id,data,updateTime){invariant(updateTime,'An update requires a verified previous version',409);return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{updateTime}};}
 async function commit(writes){invariant(Array.isArray(writes)&&writes.length>0&&writes.length<=450,'Invalid number of writes');return request('POST',config().base+':commit',{writes});}
 async function verifyIdToken(token){
- invariant(typeof token==='string'&&token.length<12000,'Invalid login token',401);
+ invariant(typeof token==='string'&&token.length>0&&token.length<12000,'Invalid login token',401);
  const key=process.env.NSS_FIREBASE_WEB_API_KEY;invariant(key,'Firebase web API key not configured',503);
  const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
  if(!response.ok)throw new DomainError('Session expired or invalid',401);
