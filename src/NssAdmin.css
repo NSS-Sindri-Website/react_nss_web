@@ -150,3 +150,50 @@
 .nss-button.nss-danger{background:#a72a35;border-color:#a72a35;color:white}.nss-button.nss-danger:disabled{opacity:.45}
 
 .nss-refresh-label{display:inline-block;color:#526178;font-size:12px;margin:8px 0}.nss-refresh-label::before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border:2px solid #d0d8e4;border-top-color:#26377c;border-radius:50%;vertical-align:middle;animation:nss-refresh-spin .7s linear infinite}@keyframes nss-refresh-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.nss-refresh-label::before{animation:none}}
+
+/* Responsive record layout: preserve semantic desktop/print tables; use labelled cards on phones. */
+.nss-admin .nss-button{overflow-wrap:normal;word-break:normal;white-space:normal;line-height:1.35;max-width:100%;text-align:center}
+.nss-admin .nss-responsive-table .nss-cell-value{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.nss-admin .nss-responsive-table .nss-action-cell{min-width:145px}
+.nss-admin .nss-responsive-table .nss-action-cell .nss-button{min-width:112px}
+.nss-admin .nss-responsive-table td[data-label="Term"] .nss-cell-value{white-space:nowrap}
+.nss-admin .nss-status{max-width:100%;white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.35}
+.nss-admin .nss-account-create{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:stretch}
+.nss-admin .nss-account-create .nss-button{width:100%;min-height:44px}
+@media screen and (max-width:900px){
+ .nss-admin .nss-table-wrap:has(.nss-responsive-table){overflow:visible;border:0;background:transparent}
+ .nss-admin .nss-responsive-table{display:block;width:100%;min-width:0;max-width:100%;font-size:14px}
+ .nss-admin .nss-responsive-table thead{position:absolute!important;width:1px;height:1px;clip:rect(0,0,0,0);clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+ .nss-admin .nss-responsive-table tbody{display:grid;gap:12px;min-width:0}
+ .nss-admin .nss-responsive-table tbody>tr{display:block;min-width:0;border:1px solid var(--line);border-radius:12px;background:white;box-shadow:0 2px 6px #172d4c08;overflow:hidden}
+ .nss-admin .nss-responsive-table td{display:grid;grid-template-columns:minmax(94px,.85fr) minmax(0,1.4fr);gap:12px;align-items:start;text-align:left;min-width:0;max-width:none;padding:10px 12px;border-top:1px solid #edf0f4;font-size:13px;line-height:1.45}
+ .nss-admin .nss-responsive-table td:first-child{border-top:0}
+ .nss-admin .nss-responsive-table td::before{content:attr(data-label);color:var(--muted);font-weight:650;overflow-wrap:break-word;font-size:12px;align-self:center}
+ .nss-admin .nss-responsive-table td .nss-cell-value{align-self:center;text-align:left;min-width:0}
+ .nss-admin .nss-responsive-table tr:hover td{background:transparent}
+ .nss-admin .nss-responsive-table .nss-action-cell{grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;background:#f8fafc}
+ .nss-admin .nss-responsive-table .nss-action-cell .nss-cell-value:empty,.nss-admin .nss-responsive-table .nss-action-cell:has(.nss-cell-value:empty){display:none}
+ .nss-admin .nss-responsive-table .nss-action-cell .nss-button{min-width:0;min-height:44px;max-width:100%}
+ .nss-admin .nss-responsive-table .nss-action-cell .nss-cell-value>.nss-button:only-child{width:100%}
+ .nss-admin .nss-responsive-table .nss-action-cell .nss-inline-actions{gap:8px;flex-wrap:wrap}
+ .nss-admin .nss-responsive-table .nss-register-actions{flex-wrap:wrap}
+ .nss-admin .nss-responsive-table .nss-thumb{max-width:100%;height:auto}
+ .nss-admin .nss-editor,.nss-admin .nss-approval,.nss-admin .nss-report{min-width:0;max-width:100%;overflow-wrap:break-word}
+ .nss-admin .nss-toolbar,.nss-admin .nss-inline-actions,.nss-admin .nss-budget-line{min-width:0;max-width:100%}
+ .nss-admin .nss-button,.nss-admin .nss-drag-handle{min-height:44px}
+ .nss-admin .nss-approval-head>div,.nss-admin .nss-approval-track>div,.nss-admin .nss-profile{min-width:0;overflow-wrap:anywhere}
+ .nss-admin .nss-list-filters>label{min-width:0;flex:1 1 140px}
+ .nss-admin .nss-pagination>label{min-width:0}
+ .nss-admin .nss-page-buttons>button{min-height:44px}
+}
+@media screen and (max-width:420px){
+ .nss-admin .nss-main{padding:12px}
+ .nss-admin .nss-editor,.nss-admin .nss-approval,.nss-admin .nss-report{padding:13px}
+ .nss-admin .nss-account-create{grid-template-columns:minmax(0,1fr)}
+ .nss-admin .nss-responsive-table td{grid-template-columns:minmax(82px,.8fr) minmax(0,1.3fr);gap:9px}
+ .nss-admin .nss-responsive-table .nss-action-cell{grid-template-columns:minmax(0,1fr)}
+ .nss-admin .nss-budget-line .nss-field{min-width:0;flex-basis:100%}
+ .nss-admin .nss-admin-header{flex-wrap:wrap}
+ .nss-admin .nss-profile{text-align:left}
+ .nss-admin .nss-stat strong{font-size:18px}
+}
