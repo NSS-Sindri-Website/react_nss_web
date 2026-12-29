@@ -2,20 +2,22 @@
 // Server-side only. No service credentials are sent to browser code.
 const crypto=require('node:crypto');
 const {AsyncLocalStorage}=require('node:async_hooks');
-const qaContext=new AsyncLocalStorage();
+const qaContext=new AsyncLocalStorage(),readContext=new AsyncLocalStorage();
 const {DomainError,invariant}=require('./nss-domain.cjs');
 let cachedToken=null;const pendingTokens=new Map();
 function config(){
   invariant(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'Firebase service account not configured',503);
   let sa;try{sa=JSON.parse(Buffer.from(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'base64').toString('utf8'));}catch{throw new DomainError('Invalid Firebase configuration',503);}
   invariant(sa.project_id==='nss-bit-sindri'&&sa.client_email&&sa.private_key,'Unexpected Firebase service account project',503);
-  const namespace=qaContext.getStore()?.namespace||process.env.NSS_DATA_NAMESPACE||'uat';
+  const namespace=qaContext.getStore()?.namespace||readContext.getStore()||process.env.NSS_DATA_NAMESPACE||'uat';
   invariant(/^[a-z][a-z0-9_-]{0,32}$/.test(namespace),'Invalid data namespace',503);
+  if(process.env.VERCEL_ENV==='production')invariant(namespace==='prod','Production namespace must be prod',503);
+  if(process.env.VERCEL_ENV==='preview'&&!readContext.getStore()&&!qaContext.getStore())invariant(namespace==='uat','Preview namespace must be uat',503);
   return {sa,namespace,base:`projects/${sa.project_id}/databases/(default)/documents`};
 }
-function signedAssertion(sa){
+function signedAssertion(sa,scope="https://www.googleapis.com/auth/datastore"){
  const now=Math.floor(Date.now()/1000), enc=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url');
- const body=enc({alg:'RS256',typ:'JWT'})+'.'+enc({iss:sa.client_email,scope:'https://www.googleapis.com/auth/datastore',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600});
+ const body=enc({alg:'RS256',typ:'JWT'})+'.'+enc({iss:sa.client_email,scope,aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600});
  const signature=crypto.sign('RSA-SHA256',Buffer.from(body),sa.private_key).toString('base64url');return body+'.'+signature;
 }
 async function accessToken(){
@@ -73,12 +75,13 @@ function create(collection,id,data){return {update:{name:name(collection,id),fie
 function replace(collection,id,data,updateTime){invariant(updateTime,'An update requires a verified previous version',409);return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{updateTime}};}
 function remove(collection,id,updateTime){invariant(updateTime,'A deletion requires a verified previous version',409);return {delete:name(collection,id),currentDocument:{updateTime}};}
 async function commit(writes){
+ invariant(!readContext.getStore(),'Cross-namespace access is read-only',403);
  invariant(Array.isArray(writes)&&writes.length>0&&writes.length<=450,'Invalid number of writes');
  const qa=qaContext.getStore();if(qa){const prefix=config().base+'/nssWorkspaces/'+qa.namespace+'/';for(const w of writes){const target=w.update?.name||w.delete;invariant(typeof target==='string'&&target.startsWith(prefix),'QA write escaped isolated workspace',403);if(w.update)qa.documents.add(target);}}
  return request('POST',config().base+':commit',{writes});
 }
 async function withQaWorkspace(fn){
- invariant(!qaContext.getStore()&&config().namespace==='uat'&&process.env.VERCEL_ENV==='preview','Integration QA is restricted to the UAT preview',403);
+ invariant(process.env.VERCEL_ENV==='preview'&&!qaContext.getStore()&&config().namespace==='uat','Integration QA is restricted to the UAT preview',403);
  const scope={namespace:'qa-'+crypto.randomBytes(10).toString('hex'),documents:new Set()};
  return qaContext.run(scope,async()=>{let result,error;try{result=await fn();}catch(e){error=e;}
  const documents=[...scope.documents];
@@ -93,4 +96,14 @@ async function verifyIdToken(token){
  const body=await response.json(),u=body.users?.[0];invariant(u&&u.localId&&u.emailVerified===true&&!u.disabled,'A verified active email is required',403);
  return {uid:u.localId,email:u.email,name:u.displayName||u.email};
 }
-module.exports={auditPage,config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,remove,commit,verifyIdToken,withQaWorkspace};
+async function readLegacyContacts(){
+ const {sa}=config();const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:signedAssertion(sa,"https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email")})});
+ invariant(r.ok,"Legacy contact authorization unavailable",503);const token=(await r.json()).access_token;
+ const response=await fetch("https://nss-bit-sindri-default-rtdb.asia-southeast1.firebasedatabase.app/contactus.json",{headers:{Authorization:"Bearer "+token}});
+ invariant(response.ok,"Legacy contacts could not be read. Check Realtime Database read permission.",503);const data=await response.json();invariant(data===null||(typeof data==="object"&&!Array.isArray(data)),"Unexpected legacy contact format",503);return data;
+}
+function permittedReadNamespace(namespace){return !qaContext.getStore()&&(namespace==="prod"||(namespace==="uat"&&process.env.NSS_DATA_NAMESPACE==="prod"&&!process.env.VERCEL_ENV&&process.env.NSS_ALLOW_PRODUCTION_SEED==="true"));}
+function listFromNamespace(namespace,collection){invariant(permittedReadNamespace(namespace),"Invalid source namespace",403);return readContext.run(namespace,()=>list(collection));}
+function getFromNamespace(namespace,collection,id){invariant(permittedReadNamespace(namespace),"Invalid source namespace",403);return readContext.run(namespace,()=>get(collection,id));}
+module.exports={listFromNamespace,getFromNamespace,readLegacyContacts,auditPage,config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,remove,commit,verifyIdToken,withQaWorkspace};
+

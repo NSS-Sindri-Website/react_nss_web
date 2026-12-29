@@ -33,13 +33,13 @@ test('Firestore audit cursor is scoped, orders newest first, and avoids duplicat
  try{let a=await db.auditPage({size:20});let b=await db.auditPage({size:20,cursor:a.nextCursor});let c=await db.auditPage({size:20,cursor:b.nextCursor});assert.equal(new Set([...a.rows,...b.rows,...c.rows].map(x=>x.id)).size,60);assert.equal(c.nextCursor,null);const f=await db.auditPage({size:20,actor:'qa actor'});assert.equal(f.rows.length,20);assert.ok(f.rows.every(x=>x.name==='QA Actor'));}
  finally{global.fetch=fetch;if(old===undefined)delete process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64;else process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64=old;if(ns===undefined)delete process.env.NSS_DATA_NAMESPACE;else process.env.NSS_DATA_NAMESPACE=ns;}
 });
-test('only Super Admin may delete audit records; deletion receipt is protected',async()=>{
+test('only Super Admin may delete audit records; deletion is permanent without retained receipt',async()=>{
  const admin={active:true,uid:'s',name:'QA admin',roles:['super_admin']},president={active:true,uid:'p',roles:['president']};
  const originals={get:db.get,remove:db.remove,create:db.create,commit:db.commit};
  const records=new Map([['a',{action:'save'}],['b',{action:'audit_delete'}]]);let writes=[];
  db.get=async(c,id)=>records.has(id)?{id,data:records.get(id),updateTime:'v1'}:null;
  db.remove=(c,id,version)=>({remove:id,version});db.create=(c,id,data)=>({create:id,data});
  db.commit=async w=>{writes=w;for(const x of w)if(x.remove)records.delete(x.remove);else records.set(x.create,x.data)};
- try{await assert.rejects(api.act('auditDelete',{ids:['a']},president),/Only Super Admin/);assert.equal(records.size,2);await assert.rejects(api.act('auditDelete',{ids:['a','b']},admin),/cannot be deleted/);assert.equal(records.size,2);const r=await api.act('auditDelete',{ids:['a']},admin);assert.equal(r.deleted,1);assert.equal(records.has('a'),false);assert.equal(writes[0].version,'v1');assert.equal(writes[1].data.action,'audit_delete');assert.equal(writes[1].data.uid,'s');assert.deepEqual(writes[1].data.deletedIds,['a']);}
+ try{await assert.rejects(api.act('auditDelete',{ids:['a']},president),/Only Super Admin/);assert.equal(records.size,2);const result=await api.act('auditDelete',{ids:['a','b']},admin);assert.equal(result.deleted,2);assert.equal(records.size,0);assert.equal(writes.length,2);assert.equal(writes[0].version,'v1');}
  finally{Object.assign(db,originals)}
 });

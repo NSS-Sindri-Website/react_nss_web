@@ -24,11 +24,11 @@ test('VP content request stays unpublished until distinct President and Super Ad
  const m=memory();try{const r=await api.act('save',{collection:'notices',data:{title:'New notice',description:'Test',eventDate:'2026-12-29',published:true}},vp);
  assert.equal(r.pendingApproval,true);assert.equal((await db.list('notices')).length,0);
  await assert.rejects(api.act('approvalDecide',{id:r.id,decision:'approve'},vp),/Access denied/);
- await api.act('approvalDecide',{id:r.id,decision:'approve'},president);assert.equal((await db.list('notices')).length,0);
+ await api.act('approvalDecide',{id:r.id,decision:'approve',forwardToSuperAdmin:true},president);assert.equal((await db.list('notices')).length,0);
  await api.act('approvalDecide',{id:r.id,decision:'approve'},admin);const [notice]=await db.list('notices');assert.equal(notice.data.title,'New notice');
  const edit=await api.act('save',{collection:'notices',id:notice.id,version:notice.updateTime,data:{...notice.data,title:'Pending edit'}},vp);
  await api.act('save',{collection:'notices',id:notice.id,version:notice.updateTime,data:{...notice.data,title:'Latest edit'}},admin);
- await api.act('approvalDecide',{id:edit.id,decision:'approve'},president);
+ await api.act('approvalDecide',{id:edit.id,decision:'approve',forwardToSuperAdmin:true},president);
  await assert.rejects(api.act('approvalDecide',{id:edit.id,decision:'approve'},admin),/Record changed/);assert.equal((await db.get('notices',notice.id)).data.title,'Latest edit');
  }finally{m.restore()}
 });
@@ -37,7 +37,7 @@ test('attendance validates selected batch and updates existing record without du
  const v={eventId:'event',batch:2024,entries:[{volunteerId:'mem',present:true}]};
  await assert.rejects(api.act('attendanceBulk',{...v,entries:[{volunteerId:'other',present:true}]},admin),/Invalid attendance member/);
  let r=await api.act('attendanceBulk',v,alumni);assert.equal(r.pendingApproval,true);assert.equal((await db.list('attendance')).length,0);
- await api.act('approvalBulk',{ids:[r.id],decision:'approve'},president);await api.act('approvalBulk',{ids:[r.id],decision:'approve'},admin);
+ await api.act('approvalBulk',{ids:[r.id],decision:'approve',forwardToSuperAdmin:true},president);await api.act('approvalBulk',{ids:[r.id],decision:'approve'},admin);
  assert.equal((await db.list('attendance')).length,1);assert.equal((await db.list('attendance'))[0].data.present,true);
  await api.act('attendanceBulk',{...v,entries:[{volunteerId:'mem',present:false}]},admin);
  assert.equal((await db.list('attendance')).length,1);assert.equal((await db.list('attendance'))[0].data.present,false);
@@ -61,7 +61,7 @@ test('temporary users have at most four slots, expiry enforced even for a live s
 });
 test('budget category proposal requires approvals and cannot be created with duplicate case',async()=>{
  const m=memory();try{const r=await api.act('categoryAdd',{name:'Blood testing'},vp);assert.equal(r.pendingApproval,true);assert.equal((await db.list('budgetCategories')).length,0);
- await api.act('approvalDecide',{id:r.id,decision:'approve'},president);await api.act('approvalDecide',{id:r.id,decision:'approve'},admin);
+ await api.act('approvalDecide',{id:r.id,decision:'approve',forwardToSuperAdmin:true},president);await api.act('approvalDecide',{id:r.id,decision:'approve'},admin);
  assert.equal((await db.list('budgetCategories'))[0].data.name,'Blood testing');
  await assert.rejects(api.act('categoryAdd',{name:'blood testing'},admin),/Category already exists/);
  }finally{m.restore()}
@@ -212,15 +212,15 @@ test('synthetic bill, budget, dual approval, payment, report and restricted expo
   m.seed('assets','qa-receipt',{access:'authenticated',resource:'image',url:'https://example.invalid/receipt.png'});
   m.seed('volunteers','qa-member',{name:'Synthetic Member',batch:2024,rollNumber:'QA-001',published:false});
   const budget=await api.act('approvalSubmit',{kind:'event_budget',details:{eventId:'qa-event',items:[{category:'Medical supplies',amountPaise:200000}]}},treasurer);
-  await api.act('approvalDecide',{id:budget.id,decision:'approve'},president);
+  await api.act('approvalDecide',{id:budget.id,decision:'approve',forwardToSuperAdmin:true},president);
   assert.equal((await db.get('events','qa-event')).data.approvedBudgetItems,undefined);
   await api.act('approvalDecide',{id:budget.id,decision:'approve'},admin);
   assert.equal((await db.get('events','qa-event')).data.approvedBudgetItems[0].amountPaise,200000);
   await api.act('income',{payer:'Synthetic sponsor',category:'Donation',amountPaise:500000,date:'2026-09-14',mode:'Cash',attachments:[]},admin);
   const bill=await api.act('approvalSubmit',{kind:'bill',details:{eventId:'qa-event',category:'Medical supplies',description:'Synthetic bill',vendor:'Synthetic vendor',amountPaise:125000,date:'2026-09-15',attachments:['qa-receipt']}},treasurer);
-  await assert.rejects(api.act('pay',{id:bill.id,date:'2026-09-15',mode:'Cash'},treasurer),/Both approvals/);
-  await api.act('approvalDecide',{id:bill.id,decision:'approve'},president);
-  await assert.rejects(api.act('pay',{id:bill.id,date:'2026-09-15',mode:'Cash'},treasurer),/Both approvals/);
+  await assert.rejects(api.act('pay',{id:bill.id,date:'2026-09-15',mode:'Cash'},treasurer),/Approval is required/);
+  await api.act('approvalDecide',{id:bill.id,decision:'approve',forwardToSuperAdmin:true},president);
+  await assert.rejects(api.act('pay',{id:bill.id,date:'2026-09-15',mode:'Cash'},treasurer),/Approval is required/);
   await api.act('approvalDecide',{id:bill.id,decision:'approve'},admin);
   const unposted=await api.act('report',{term:'2026-2027'},treasurer);assert.equal(unposted.spentPaise,0);assert.equal(unposted.outstanding.length,1);
   await api.act('pay',{id:bill.id,date:'2026-09-16',mode:'Cash'},treasurer);
@@ -229,7 +229,7 @@ test('synthetic bill, budget, dual approval, payment, report and restricted expo
   assert.equal(report.incomePaise,500000);assert.equal(report.spentPaise,125000);assert.equal(report.closingPaise,375000);assert.equal(report.eventsCount,1);assert.equal(report.outstanding.length,0);assert.equal(report.eventDetails[0].variancePaise,75000);
   const exp=await api.act('approvalSubmit',{kind:'export',details:{batch:2024,reason:'Synthetic QA only'}},alumni);
   await assert.rejects(api.act('exportDownload',{id:exp.id},alumni),/not found/i);
-  await api.act('approvalDecide',{id:exp.id,decision:'approve'},president);await api.act('approvalDecide',{id:exp.id,decision:'approve'},admin);
+  await api.act('approvalDecide',{id:exp.id,decision:'approve',forwardToSuperAdmin:true},president);await api.act('approvalDecide',{id:exp.id,decision:'approve'},admin);
   await assert.rejects(api.act('exportDownload',{id:exp.id},admin),/not available/i);
   const snapshot=await api.act('exportDownload',{id:exp.id},alumni);assert.equal(snapshot.records.length,1);assert.equal(snapshot.records[0].rollNumber,'QA-001');
  }finally{m.data.clear();m.restore()}
@@ -243,7 +243,7 @@ test('phone number stays private, validates optional formats, and persists in ap
  await assert.rejects(api.act('save',{collection:'volunteers',id:stored.id,version:stored.updateTime,data:{...stored.data,phoneNumber:'not a number'}},admin),/valid phone number/);
  const req=await api.act('save',{collection:'volunteers',id:stored.id,version:stored.updateTime,data:{...stored.data,phoneNumber:'0000000000'}},alumni);
  assert.equal(req.pendingApproval,true);assert.equal((await db.get('volunteers',stored.id)).data.phoneNumber,'+91 00000 00000');
- await api.act('approvalDecide',{id:req.id,decision:'approve'},president);await api.act('approvalDecide',{id:req.id,decision:'approve'},admin);
+ await api.act('approvalDecide',{id:req.id,decision:'approve',forwardToSuperAdmin:true},president);await api.act('approvalDecide',{id:req.id,decision:'approve'},admin);
  assert.equal((await db.get('volunteers',stored.id)).data.phoneNumber,'0000000000');
  }finally{m.restore()}
 });
@@ -265,8 +265,20 @@ test('reorder returns changed versions for repeat edits and only writes changed 
  const current=Object.fromEntries(r.updates.map(x=>[x.id,x.version]));
  const pending=await api.act('reorder',{collection:'volunteers',field:'postBearerOrder',ids:['volunteers0','volunteers1'],versions:current},vp);
  assert.equal(pending.pendingApproval,true);assert.equal((await db.get('volunteers','volunteers0')).data.postBearerOrder,1);
- await api.act('approvalDecide',{id:pending.id,decision:'approve'},president);await api.act('approvalDecide',{id:pending.id,decision:'approve'},admin);
+ await api.act('approvalDecide',{id:pending.id,decision:'approve',forwardToSuperAdmin:true},president);await api.act('approvalDecide',{id:pending.id,decision:'approve'},admin);
  assert.equal((await db.get('volunteers','volunteers0')).data.postBearerOrder,0);
  await assert.rejects(api.act('reorder',{collection:'gallery',field:'postBearerOrder',ids:[]},admin),/Invalid order field/);
  }finally{m.restore()}
 });
+
+test('gallery deletion role scope, optimistic revision and no retained media deletion',async()=>{
+ const m=memory(),originalRemove=db.remove,originalCommit=db.commit;
+ db.remove=(c,id,version)=>({c,id,version,remove:true});
+ db.commit=async writes=>{const removes=writes.filter(x=>x.remove);for(const x of removes)assert.equal((await db.get(x.c,x.id)).updateTime,x.version);await originalCommit(writes.filter(x=>!x.remove));for(const x of removes)m.data.delete(x.c+'/'+x.id)};
+ try{m.seed('gallery','g',{id:'g',published:true,photoUrl:'https://res.cloudinary.com/example/image/upload/test.jpg'});const v=(await db.get('gallery','g')).updateTime;
+ await assert.rejects(api.act('galleryDelete',{id:'g',version:v},vp),/restricted/);
+ await assert.rejects(api.act('galleryDelete',{id:'g',version:'stale'},admin),/Record changed/);
+ const r=await api.act('galleryDelete',{id:'g',version:v},actor('cm','content_manager'));assert.equal(r.deleted,true);assert.equal(await db.get('gallery','g'),null);
+ }finally{db.remove=originalRemove;m.restore()}
+});
+test('President approval directly publishes content request when not forwarded',async()=>{const m=memory();try{const r=await api.act('save',{collection:'notices',data:{title:'Synthetic direct',description:'Test',eventDate:'2026-12-29',published:true}},vp);const done=await api.act('approvalDecide',{id:r.id,decision:'approve'},president);assert.equal(done.status,'approved');assert.equal((await db.list('notices')).length,1)}finally{m.restore()}});

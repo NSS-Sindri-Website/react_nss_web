@@ -1,178 +1,23 @@
-import React, { useState } from "react";
-// import GoogleMapReact from "google-map-react";
-// import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import "./ContactUs.css";
-// const AnyReactComponent = ({ text }) => <div>{text}</div>;
-import {
-  FaPhoneAlt,
+import React,{useState} from 'react';
+import {api} from './nssClient';
+import './ContactUs.css';
 
-} from "react-icons/fa";
-import { Email, MapsHomeWorkTwoTone } from "@mui/icons-material";
-
-
-
-const ContactUs = () => {
-  const [user, setUser] = useState({
-    name: "",
-    number: "",
-    email: "",
-    message: "",
-
-  });
-
-  let name, value;
-  const getuserdata = (event) => {
-    name = event.target.name;
-    value = event.target.value;
-    setUser({ ...user, [name]: value });
-  };
-
-  const postData = async (e) => {
-    e.preventDefault();
-    const { name, number, email, message } = user;
-    if (name && number && email && message) {
-
-      const res = await fetch("https://nss-bit-sindri-default-rtdb.asia-southeast1.firebasedatabase.app/contactus.json", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application.json",
-        },
-
-        body: JSON.stringify({
-          name,
-          number,
-          email,
-          message,
-
-        })
-      }
-      );
-      if (res) {
-
-        setUser({
-          name: "",
-          number: "",
-          email: "",
-          message: "",
-
-        }
-        );
-
-      }
-      
-      const thankYouMessage = document.querySelector('#thank-you-message');
- thankYouMessage.classList.add('show');
-
-                              // Hide alert
-
-                            setTimeout(function () {
-                                document.querySelector('#thank-you-message').style.display = 'none';
-                                
-                            }, 12000);
-
-    } else {
-      alert("Please fill all Details");
-
-    }
-
-
-
-
-                            
-                            
-                           
-                           
-
-
-
-  };
-  return (
-
-    <>
-      <div className="full">
-        <div className="body1">
-          <div className="container1">
-            <div className="content">
-              <div className="left-side">
-                <div className="address details">
-                  {/* <i className="fas fa-map-marker-alt"></i> */}
-                  <MapsHomeWorkTwoTone size="4rem" color="red" />
-<a href="https://www.google.com/maps/place/MF3F%2BH7Q+IT+building,+BIT,+Sindri,+Jharkhand+828123/@24.2737683,87.2518813,15z/data=!3m1!4b1!4m6!3m5!1s0x39f696e9be876ca9:0x62214906b388dcd7!7e2!8m2!3d23.6539553!4d86.4732361" target="_blank" rel="noopener noreferrer">
-                  <div className="topic">Address</div>
-                  <div className="text-one">BIT Sindri</div>
-                  <div className="text-two">Dhanbad</div>
-                  <div className="text-two">828321</div>
-                  </a>
-                </div>
-                <div className="phone details">
-                  {/* <i className="fas fa-phone-alt"></i> */}
-                  {/* <FontAwesomeIcon icon="fas fa-phone-alt" />
-                 */}
-                  <FaPhoneAlt size="2rem" color="green" />
-                  <div className="topic">Phone</div>
-                  <div className="text-one"><a href="tel:+917488996650">+917488996650</a> </div>
-                  <div className="text-two"><a href="tel:+917903432889">+917903432889</a> </div>
-
-                </div>
-                <div className="email details">
-                  {/* <i className="fas fa-envelope"></i> */}
-                  <Email size="3rem" color="red" />
-                  <div className="topic">Email</div>
-                  <div className="text-one"><a href="mailto:nssbitsindri@gmail.com">nssbitsindri@gmail.com</a></div>
-
-                </div>
-              </div>
-              <div className="right-side">
-                <div className="topic-text text-center pb-5">Send us a message</div>
-                <p className="ml-5 pp">If you have any work from us or any types of quries related to NSS-BIT Sindri, you can send us message from here. It's our pleasure to help you.</p>
-                <form method="POST">
-                  <div className="input-box">
-                    <input type="text" name="name" placeholder="Enter your name"
-                      value={user.name}
-                      onChange={getuserdata}
-                      required />
-                  </div>
-                  <div className="input-box">
-                    <input type="text" placeholder="Enter your number" name="number"
-                      value={user.number}
-                      onChange={getuserdata}
-                      required />
-                  </div>
-                  <div className="input-box">
-                    <input type="text" placeholder="Enter your email"
-                      name="email"
-                      value={user.email}
-                      onChange={getuserdata}
-                      required />
-                  </div>
-                  <div className="input-box message-box">
-                    <input type="textarea" placeholder="Any Message ?"
-                      name="message"
-                      value={user.message}
-                      onChange={getuserdata} 
-                      required/>
-
-
-                  </div>
-                  <div className="button">
-                    <button type="button" onClick={postData} value="" className="button">SEND NOW</button>
-                  </div>
-<div>
-<p id="thank-you-message">Your Message Has Been Sent Succesfully. </p>
-</div>
-
-                </form>
-
-
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  )
+const empty={name:'',number:'',email:'',message:'',website:''};
+export function ContactForm(){
+ const [data,setData]=useState(empty),[busy,setBusy]=useState(false),[notice,setNotice]=useState(null);
+ const change=e=>setData(old=>({...old,[e.target.name]:e.target.value}));
+ async function send(e){e.preventDefault();if(busy)return;setBusy(true);setNotice(null);try{await api(null,null,{action:'contactSubmit',...data});setData(empty);setNotice({ok:true,text:'Thank you! Your message has been sent to NSS BIT Sindri.'})}catch(e){setNotice({ok:false,text:e.message})}finally{setBusy(false)}}
+ return <form className="nss-contact-form" onSubmit={send}>
+  <label>Full name<input name="name" value={data.name} onChange={change} maxLength={120} autoComplete="name" required placeholder="Enter your name"/></label>
+  <label>Phone number<input type="tel" name="number" value={data.number} onChange={change} maxLength={40} autoComplete="tel" required placeholder="Enter your phone number"/></label>
+  <label>Email address<input type="email" name="email" value={data.email} onChange={change} maxLength={254} autoComplete="email" required placeholder="Enter your email"/></label>
+  <label>Message<textarea name="message" value={data.message} onChange={change} maxLength={4000} required rows={5} placeholder="How can we help?"/></label>
+  <div className="nss-contact-honeypot" aria-hidden="true"><label>Website<input name="website" value={data.website} onChange={change} tabIndex={-1} autoComplete="off"/></label></div>
+  <p className="nss-contact-privacy">Your contact details and message are visible to authorized NSS office users only.</p>
+  <button type="submit" disabled={busy}>{busy?'Sending...':'Send message'}</button>
+  {notice&&<p className={'nss-contact-result '+(notice.ok?'ok':'error')} role={notice.ok?'status':'alert'}>{notice.text}</p>}
+ </form>
 }
-
-
-export default ContactUs;
-
+export default function ContactUs(){
+ return <main className="nss-contact-page"><div className="nss-contact-shell"><section className="nss-contact-details"><h1>Contact NSS BIT Sindri</h1><p>For questions, event enquiries or opportunities to volunteer, send us a message.</p><h2>Address</h2><p>BIT Sindri, Dhanbad, Jharkhand 828321</p><h2>Phone</h2><a href="tel:+917488996650">+91 74889 96650</a><a href="tel:+917903432889">+91 79034 32889</a><h2>Email</h2><a href="mailto:nssbitsindri@gmail.com">nssbitsindri@gmail.com</a></section><section className="nss-contact-panel"><h2>Send us a message</h2><ContactForm/></section></div></main>
+}

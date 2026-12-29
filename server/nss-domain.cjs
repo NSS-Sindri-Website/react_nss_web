@@ -1,18 +1,20 @@
 'use strict';
 
-const ROLES = Object.freeze(['super_admin','president','secretary','treasurer','content_manager','alumni_incharge','auditor','event_manager','vice_president']);
+const ROLES = Object.freeze(['super_admin','president','secretary','treasurer','content_manager','alumni_incharge','auditor','event_manager','vice_president','technical_head']);
 const PERMISSIONS = Object.freeze({
-  content: ['vice_president','super_admin','president','secretary','content_manager'],
-  volunteers: ['vice_president','super_admin','president','alumni_incharge'],
-  financeRead: ['vice_president','super_admin','president','treasurer','secretary','auditor'],
-  financeWrite: ['vice_president','super_admin','president','treasurer'],
+  content: ['technical_head','vice_president','super_admin','president','secretary','content_manager'],
+  volunteers: ['technical_head','vice_president','super_admin','president','alumni_incharge'],
+  financeRead: ['technical_head','vice_president','super_admin','president','treasurer','secretary','auditor'],
+  financeWrite: ['technical_head','vice_president','super_admin','president','treasurer'],
   approval: ['president','super_admin'],
-  certificates: ['super_admin','president','secretary','vice_president'],
-  exportRequest: ['vice_president','super_admin','president','alumni_incharge'],
+  certificates: ['technical_head','super_admin','president','secretary','vice_president'],
+  exportRequest: ['technical_head','vice_president','super_admin','president','alumni_incharge'],
   users: ['super_admin'],
-  officeRead: ['super_admin','president','vice_president'],
+  officeRead: ['technical_head','super_admin','president','vice_president'],
   passwordReset: ['super_admin','president'],
-  banners: ['vice_president','super_admin','president','event_manager'],
+  banners: ['technical_head','vice_president','super_admin','president','event_manager'],
+  storageRead: ['super_admin','technical_head'],
+  approvalReadAll: ['super_admin','president','vice_president','technical_head'],
 });
 
 class DomainError extends Error {
@@ -56,7 +58,7 @@ function makeApprovalRecord({kind,id,createdBy,now,details}) {
   invariant(id&&createdBy&&now,'Missing approval identifiers');
   return {kind,id,createdBy,createdAt:now,details,revision:1,status:'pending_president',approvals:[],history:[{action:'submitted',uid:createdBy,at:now}]};
 }
-function approveRecord(record,actor,{decision,remarks='',at}) {
+function approveRecord(record,actor,{decision,remarks='',at,forwardToSuperAdmin=false}) {
   requirePermission(actor,'approval');
   invariant(record&&['pending_president','pending_super_admin'].includes(record.status),'Record is not awaiting approval',409);
   invariant(actor.uid&&actor.uid!==record.createdBy,'An applicant cannot approve their own request',403);
@@ -66,7 +68,7 @@ function approveRecord(record,actor,{decision,remarks='',at}) {
   invariant(!record.approvals.some(a=>a.uid===actor.uid),'Two different users must approve',403);
   const comment=cleanText(remarks,2000,decision==='reject');
   const a={uid:actor.uid,name:cleanText(actor.name||actor.email||'Authorized user',150,true),role,decision,remarks:comment,at};
-  const status=decision==='reject'?'changes_requested':role==='president'?'pending_super_admin':'approved';
+  const status=decision==='reject'?'changes_requested':role==='president'&&forwardToSuperAdmin===true?'pending_super_admin':'approved';
   return {...record,status,approvals:[...record.approvals,a],history:[...record.history,{...a,action:decision}],updatedAt:at};
 }
 function resubmitRecord(record,actor,details,at) {
@@ -76,7 +78,7 @@ function resubmitRecord(record,actor,details,at) {
 }
 function paymentFromBill(record,actor,{id,paidDate,mode,reference='',at}) {
   requirePermission(actor,'financeWrite');
-  invariant(record.kind==='bill'&&record.status==='approved','Both approvals are required before recording payment',409);
+  invariant(record.kind==='bill'&&record.status==='approved','Approval is required before recording payment',409);
   invariant(!record.paymentId,'Payment was already posted',409);
   const d=record.details;
   return {id,kind:'expense',billId:record.id,eventId:d.eventId||null,category:d.category,description:d.description,amountPaise:money(d.amountPaise),date:isoDate(paidDate),mode:cleanText(mode,30,true),reference:cleanText(reference,150),status:'posted',createdBy:actor.uid,createdAt:at};

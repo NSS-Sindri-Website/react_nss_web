@@ -1,0 +1,20 @@
+'use strict';
+const db=require('./firebase-rest.cjs'),d=require('./nss-domain.cjs'),sync=require('./production-sync.cjs');
+const collections=[...new Set([...sync.collections.filter(c=>!['serviceHoursSettings','migrationStatus'].includes(c)),'system','users','roleCredentials','invitations','audit','exportSnapshots','passwordResetLocks','contactRate'])];
+let cached=null,pending=null;
+const validBytes=v=>Number.isSafeInteger(v)&&v>=0;
+function assets(rows){const media=new Map();let unknown=0;for(const r of rows){const v=r.data||{},id=v.publicId||v.assetId||r.id;if(media.has(id))continue;const bytes=validBytes(v.bytes)?v.bytes:validBytes(v.sourceBytes)?v.sourceBytes:null;media.set(id,bytes);if(bytes===null)unknown++;}return {media,unknown,bytes:[...media.values()].reduce((a,b)=>a+(b||0),0)};}
+function sharedAssets(a,b){const both=[...a.media.keys()].filter(id=>b.media.has(id));return {count:both.length,bytes:both.reduce((n,id)=>n+(a.media.get(id)??b.media.get(id)??0),0)};}
+async function measure(namespace){
+ const breakdown=[],errors=[];let assetRows=[];
+ for(let i=0;i<collections.length;i+=4){await Promise.all(collections.slice(i,i+4).map(async c=>{try{const rows=namespace==='prod'?await db.listFromNamespace('prod',c):await db.list(c);if(c==='assets')assetRows=rows;breakdown.push({collection:c,documents:rows.length,bytes:rows.reduce((n,x)=>n+Buffer.byteLength(JSON.stringify(x.data),'utf8'),0)});}catch{errors.push(c)}}))}
+ breakdown.sort((a,b)=>a.collection.localeCompare(b.collection));
+ const cloud=assets(assetRows),firebase={documents:breakdown.reduce((n,x)=>n+x.documents,0),bytes:breakdown.reduce((n,x)=>n+x.bytes,0),complete:errors.length===0,breakdown,unavailable:errors};
+ return {firebase,cloud,cloudComplete:!errors.includes('assets')};
+}
+async function diagnostics(actor){
+ d.requirePermission(actor,'storageRead');d.invariant(db.config().namespace==='uat'&&process.env.VERCEL_ENV==='preview','Storage diagnostics are restricted to UAT',403);
+ if(cached&&Date.now()-cached.timestamp<300000)return cached.result;if(pending)return pending;
+ pending=(async()=>{const [uat,prod,marker]=await Promise.all([measure('uat'),measure('prod'),db.getFromNamespace('prod','system','productionReady')]);const shared=sharedAssets(uat.cloud,prod.cloud);const format=x=>({firebase:x.firebase,cloudinary:{trackedAssets:x.cloud.media.size,knownOriginalBytes:x.cloud.bytes,unknownSizeAssets:x.cloud.unknown,complete:x.cloudComplete&&x.cloud.unknown===0}});const result={checkedAt:new Date().toISOString(),productionInitialized:marker?.data?.ready===true,uat:format(uat),prod:format(prod),sharedMedia:shared};cached={timestamp:Date.now(),result};return result;})().finally(()=>{pending=null});return pending;
+}
+module.exports={assets,sharedAssets,diagnostics,collections};

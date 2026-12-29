@@ -8,8 +8,8 @@ test('manual contains every office role except Super Admin and component grants 
   assert.equal(guide.id,'nss-'+role.replaceAll('_','-'));assert.equal(guide.portal,role==='president'?'admin':'user');assert.ok(guide.steps.length>=3);
   const actor={active:true,roles:[role]};const accessible=components.filter(([,p])=>!p||domain.hasPermission(actor,p));
   for(const [,permission,,mode] of accessible){
-   if(mode==='change')assert.equal(approvalLabel(mode,role==='president',false),role==='president'?'Direct save':'Requires dual approval');
-   if(mode==='dual')assert.equal(approvalLabel(mode,role==='president',false),'Requires dual approval');
+   if(mode==='change')assert.equal(approvalLabel(mode,role==='president',false),role==='president'?'Direct save':'Requires President approval');
+   if(mode==='dual')assert.equal(approvalLabel(mode,role==='president',false),'Requires President approval');
    if(permission)assert.ok(domain.PERMISSIONS[permission]);
   }
   assert.equal(accessible.some(([label])=>label==='Users & access'),role==='president');
@@ -22,3 +22,4 @@ test('manual tab wired to role-aware guide; approval stages and mobile styles ar
  const ui=read('NssUserManual.js');assert.match(ui,/user\.roles\.includes\(role\)/);assert.match(ui,/YOUR ROLE/);assert.match(ui,/Changes requested/);assert.match(ui,/not currently exposed/);assert.match(ui,/Action-by-action approval rules/);
  assert.match(read('NssAdmin.css'),/\.nss-manual-current\{/);
 });
+
