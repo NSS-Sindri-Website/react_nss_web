@@ -25,3 +25,5 @@ test('first production seed is one-time, blocks divergence, verifies stable-ID e
  assert.deepEqual(target.get('gallery/a').data,source.get('gallery/a').data);assert.equal(target.get('system/legacyMigration').data.complete,true);assert.equal(target.get('system/productionReady').data.ready,true);assert.equal(target.has('system/legacyContactsMigration'),false);assert.equal(target.has('users/a'),false);await assert.rejects(seed.plan(),/already initialized/);
  }finally{Object.assign(db,save);for(const [k,v] of Object.entries(old)){if(v===undefined)delete process.env[k];else process.env[k]=v}}
 });
+
+test('workspace sequences remain independent during future production refresh',()=>{assert.equal(sync.diff([fixture('same',{name:'Member',officialId:'NSS-VOL-2024-001'})],[fixture('same',{name:'Member',officialId:'NSS-VOL-2024-002'})]).counts.unchanged,1);});

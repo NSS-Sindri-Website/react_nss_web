@@ -3,6 +3,7 @@ declare(strict_types=1);
 // Install only in an isolated NSS HTTPS endpoint. Do not place config in the web root.
 // PHP 8.1+ with PDO MySQL. No CORS; server-to-server requests only.
 ini_set('display_errors','0');
+require dirname(__DIR__,2).'/nss-private/official-ids.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -47,7 +48,7 @@ try {
  if($op==='commit'){ $writes=$d['writes']??null;check(is_array($writes)&&count($writes)>0&&count($writes)<=450);$results=[];$seen=[];
   foreach($writes as $wi=>$w){check(is_array($w));$c=collection($w['collection']??null);$id=docId($w['id']??null);$kind=$w['kind']??'';$version=$w['version']??null;check(!isset($seen[$c.'/'.$id]));$seen[$c.'/'.$id]=true;$v=bin2hex(random_bytes(16));
    if($kind==='delete'){check(is_string($version)||str_starts_with($ns,'qa-'),409);$st=$version===null?q($db,'DELETE FROM nss_documents WHERE workspace=? AND collection_name=? AND document_id=?',[$ns,$c,$id]):q($db,'DELETE FROM nss_documents WHERE workspace=? AND collection_name=? AND document_id=? AND version=?',[$ns,$c,$id,$version]);check($version===null||$st->rowCount()===1,409);}
-   else{check(in_array($kind,['create','replace'],true)&&is_array($w['data']??null));$data=$w['data'];$json=json_encode($wireReq->data->writes[$wi]->data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);check(strlen($json)<=1024*1024,413);$at=$c==='audit'&&is_string($data['at']??null)?$data['at']:null;
+   else{check(in_array($kind,['create','replace'],true)&&is_array($w['data']??null));$data=$w['data'];$old=null;if($kind==='replace'){$prior=q($db,'SELECT document_json FROM nss_documents WHERE workspace=? AND collection_name=? AND document_id=? AND version=? FOR UPDATE',[$ns,$c,$id,$version])->fetchColumn();check($prior!==false,409);$old=json_decode($prior,true,512,JSON_THROW_ON_ERROR);} $withIds=nssAttachReferences($db,$ns,$c,$data,$old);$wireData=$wireReq->data->writes[$wi]->data;unset($wireData->officialId,$wireData->billReference);foreach(['officialId','billReference'] as $field){if(isset($withIds[$field]))$wireData->$field=$withIds[$field];}$data=$withIds;$json=json_encode($wireData,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);check(strlen($json)<=1024*1024,413);$at=$c==='audit'&&is_string($data['at']??null)?$data['at']:null;
     if($kind==='create'){try{q($db,'INSERT INTO nss_documents(workspace,collection_name,document_id,version,document_json,audit_at) VALUES(?,?,?,?,?,?)',[$ns,$c,$id,$v,$json,$at]);}catch(PDOException $e){if($e->getCode()==='23000')reject(409);throw $e;}}
     else{check(is_string($version),409);$st=q($db,'UPDATE nss_documents SET version=?,document_json=?,audit_at=? WHERE workspace=? AND collection_name=? AND document_id=? AND version=?',[$v,$json,$at,$ns,$c,$id,$version]);check($st->rowCount()===1,409);}}
    $results[]=['updateTime'=>$v];}

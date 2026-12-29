@@ -12,11 +12,11 @@ export function buildPdf(images){
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format((n||0)/100);
 export function reportSections(r){return [
  ['Financial summary',[['Opening balance',money(r.openingPaise)],['Income',money(r.incomePaise)],['Expenditure',money(r.spentPaise)],['Closing balance',money(r.closingPaise)],['Total events',r.eventsCount]]],
- ['Event budget and paid expenditure',(r.breakdown||[]).map(x=>[x.title,'Budget: '+money(x.budgetPaise),'Paid: '+money(x.spentPaise)])],
+ ['Event budget and paid expenditure',(r.breakdown||[]).map(x=>[...(x.officialId?[x.officialId]:[]),x.title,'Budget: '+money(x.budgetPaise),'Paid: '+money(x.spentPaise)])],
  ['Event-wise itemized budget and expenditure',(r.eventDetails||[]).map(x=>[x.event,x.category,'Budget: '+money(x.budgetPaise),'Actual: '+money(x.spentPaise),'Balance: '+money(x.variancePaise)])],
  ['Income sources',Object.entries(r.incomeBySource||{}).map(([k,v])=>[k,money(v)])],['Expense categories',Object.entries(r.expenseByCategory||{}).map(([k,v])=>[k,money(v)])],
- ['Posted transactions',(r.transactions||[]).map(x=>[x.date,x.kind,x.eventTitle,x.category,x.description,x.payer,money(x.amountPaise),x.mode,x.reference])],
- ['Pending bills',(r.outstanding||[]).map(x=>[x.date,x.eventTitle,x.description,money(x.amountPaise),x.status])],
+ ['Posted transactions',(r.transactions||[]).map(x=>[...(x.officialId?[x.officialId]:[]),x.date,x.kind,x.eventTitle,x.category,x.description,x.payer,money(x.amountPaise),x.mode,x.reference])],
+ ['Pending bills',(r.outstanding||[]).map(x=>[...(x.officialId?[x.officialId]:[]),x.date,x.eventTitle,x.description,money(x.amountPaise),x.status])],
  ['Notes',[[String(r.undatedEvents||0)+' undated legacy events excluded from the event count.']]]
  ];}
 export function downloadReportPdf(r){
