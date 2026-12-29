@@ -175,3 +175,7 @@ The cPanel gateway is an HTTPS server-to-server bridge, with HMAC-authenticated 
 2. Confirm UAT editing is paused. Super Admin's temporary Dashboard panel reads a bounded consistent Firestore snapshot, copies stable IDs, resets role sessions, verifies every document fingerprint and rejects divergent destinations. Source remains untouched.
 3. After verified snapshot plus successful isolation tests, set NSS_DATA_BACKEND=mysql and remove migration flag, redeploy UAT. Confirm records, public images, live workflows, storage and regression tests. Never switch to empty SQL. Old deployments and source remain rollback references; do not allow edits on both sides.
 4. Production initial copy is separately authorized and verified; use distinct write credentials and namespace prod. UAT receives only production SELECT credentials. Never automatically sync during routine release.
+
+### Verified UAT migration record — 29 December 2026 (IST)
+
+The live Super Admin migration verified a consistent source snapshot of 983 documents across 10 collections: assets 364, attendance 29, audit 10, events 52, gallery 64, legacyMemberReview 149, roleCredentials 2 (sessions reset), system 5, users 3, and volunteers 305. Source Firestore and Cloudinary originals remain unchanged. The required-collection marker guard prevents an incomplete MySQL destination from serving UAT requests. The production database is not initialized by this migration.

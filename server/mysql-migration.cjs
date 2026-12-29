@@ -39,4 +39,13 @@ async function finalize(actor,readTime){
  const inventory=await sql.send('uat','inventory');invariant(inventory.every(x=>x.collection_name===control||names.includes(x.collection_name)),'Unexpected destination collection',409);
  return {verified:true,readTime,collections:results,total:results.reduce((n,x)=>n+x.count,0),note:'Source must remain frozen through the final cutover.'};
 }
-module.exports={begin,copy,finalize,fingerprint,cleanSession};
+// Verified migration manifest: persistent records are evidence of the snapshot, not a mutable count limit.
+const requiredCutoverCollections=['assets','attendance','audit','events','gallery','legacyMemberReview','roleCredentials','system','users','volunteers'];
+let readyUntil=0,readyPending;
+async function assertUatCutover(){
+ if(process.env.VERCEL_ENV!=='preview'||process.env.NSS_DATA_BACKEND!=='mysql')return;
+ if(Date.now()<readyUntil)return;if(readyPending)return readyPending;
+ readyPending=(async()=>{const markers=await sql.send('uat','list',{collection:control,max:100});const byId=new Map(markers.map(x=>[x.id,x.data]));const entries=requiredCutoverCollections.map(c=>byId.get(c));const snapshot=entries[0]?.readTime;
+ invariant(snapshot&&entries.every(x=>x?.readTime===snapshot&&Number.isSafeInteger(x.count)&&x.count>0&&/^[a-f0-9]{64}$/.test(x.fingerprint)),'MySQL migration verification is incomplete; UAT is not ready',503);readyUntil=Date.now()+5*60000;})().finally(()=>{readyPending=null});return readyPending;
+}
+module.exports={begin,copy,finalize,fingerprint,cleanSession,assertUatCutover};

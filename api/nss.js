@@ -9,6 +9,7 @@ const migrating=()=>process.env.VERCEL_ENV==='preview'&&(process.env.NSS_DATA_NA
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  try{
+  await sqlMigration.assertUatCutover();
   if(req.method==='GET'){
    const q=req.query||{};
    if(q.public){const data=await publicContent(q.public,q.view);if(q.public!=='banners'&&q.fresh!=='1')res.setHeader('Cache-Control','public, max-age=0, s-maxage=30, must-revalidate');return res.status(200).json({data});}
