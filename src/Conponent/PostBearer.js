@@ -1,4 +1,5 @@
 import React from "react";
+import {Link} from "react-router-dom";
 import "./PostBearer.css";
 
 import { Pagination, FreeMode, Navigation } from "swiper";
@@ -18,7 +19,7 @@ const Item = (props) => {
 
       <div className="detailbox">
         <div className="type1">
-          <a href="/">{props.a}</a>
+          <Link to="/">{props.a}</Link>
           <span>{props.name}</span>
         </div>
       </div>

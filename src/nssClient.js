@@ -1,8 +1,25 @@
-const inflight=new Map();
-const freshnessKey="nss-public-refresh-until";
+const inflight=new Map(),cache=new Map(),publicListeners=new Set(),privateListeners=new Set();
+const freshnessKey="nss-public-refresh-until",privateKey="nss-private-refresh";let generation=0;
+const readKey=(query,token)=>JSON.stringify([query,token||'']);
+const cacheable=(q,t)=>!!q&&((!!q.public&&q.public!=='banners')||!!(t&&q.collection));
+const readOnlyActions=new Set(['report','auditPage','attendanceForEvent','volunteerServiceReport','exportDownload','attachment','runIsolatedQa','migrationStatus']);
 function needsFreshPublic(){try{return Number(localStorage.getItem(freshnessKey)||0)>Date.now()}catch{return false}}
-function invalidatePublic(){try{localStorage.setItem(freshnessKey,String(Date.now()+120000))}catch{}}
-export function api(query,token,body){if(body)return request(query,token,body).then(data=>{if(token&&["save","reorder","approvalDecide","approvalBulk","migrationStep"].includes(body.action))invalidatePublic();return data});if(query?.public&&needsFreshPublic())query={...query,fresh:"1"};const key=JSON.stringify([query,token||'']);if(inflight.has(key))return inflight.get(key);const promise=request(query,token,body).finally(()=>inflight.delete(key));inflight.set(key,promise);return promise;}
+function clearMatching(predicate){generation++;for(const [k,v] of cache)if(predicate(v))cache.delete(k)}
+function invalidatePublic(){clearMatching(v=>v.public);try{localStorage.setItem(freshnessKey,String(Date.now()+120000))}catch{}publicListeners.forEach(fn=>fn());}
+function invalidatePrivate(){clearMatching(v=>!v.public);try{localStorage.setItem(privateKey,String(Date.now()))}catch{}}
+if(typeof window!=='undefined')window.addEventListener('storage',e=>{if(e.key===freshnessKey){clearMatching(v=>v.public);publicListeners.forEach(fn=>fn())}else if(e.key===privateKey){clearMatching(v=>!v.public);privateListeners.forEach(fn=>fn())}});
+export function subscribePublic(fn){publicListeners.add(fn);return()=>publicListeners.delete(fn)}
+export function subscribePrivate(fn){privateListeners.add(fn);return()=>privateListeners.delete(fn)}
+export function clearSessionCache(token){clearMatching(v=>v.token===token)}
+export function peekApi(query,token){return cache.get(readKey(query,token))?.data}
+export function api(query,token,body){
+ if(body)return request(query,token,body).then(data=>{if(token&&!readOnlyActions.has(body.action))invalidatePrivate();if(token&&["save","reorder","approvalDecide","approvalBulk","migrationStep"].includes(body.action))invalidatePublic();return data});
+ const key=readKey(query,token),saved=cache.get(key);if(cacheable(query,token)&&saved&&saved.expires>Date.now())return Promise.resolve(saved.data);
+ const epoch=generation,flightKey=key+':'+epoch;if(inflight.has(flightKey))return inflight.get(flightKey);
+ const actual=query?.public&&needsFreshPublic()?{...query,fresh:"1"}:query;
+ const promise=request(actual,token,body).then(data=>{if(cacheable(query,token)&&epoch===generation){cache.set(key,{data,expires:Date.now()+(query.public?20000:10000),public:!!query.public,token});while(cache.size>40)cache.delete(cache.keys().next().value)}return data}).finally(()=>inflight.delete(flightKey));
+ inflight.set(flightKey,promise);return promise;
+}
 async function request(query,token,body){
  const r=await fetch('/api/nss'+(query?'?'+new URLSearchParams(query):''),{method:body?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
  let x;try{x=await r.json();}catch{throw new Error('NSS service is unavailable');}if(!r.ok)throw new Error(x.error||'Request failed');return x.data;

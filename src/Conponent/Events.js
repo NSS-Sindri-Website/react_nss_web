@@ -20,7 +20,7 @@ function Events() {
                   />
                   <div class="image__overlay ">
                     <div class="image__title">
-                      <a href="/E22">Click here</a>
+                      <Link to="/E22">Click here</Link>
                     </div>
                     <p class="image__description">To Know More</p>
                   </div>
@@ -55,7 +55,7 @@ function Events() {
                   />
                   <div class="image__overlay ">
                     <div class="image__title">
-                      <a href="/E21">Click here</a>
+                      <Link to="/E21">Click here</Link>
                     </div>
                     <p class="image__description">To Know More</p>
                   </div>
@@ -93,7 +93,7 @@ function Events() {
                   />
                   <div class="image__overlay ">
                     <div class="image__title">
-                      <a href="/E20">Click here</a>
+                      <Link to="/E20">Click here</Link>
                     </div>
                     <p class="image__description">To Know More</p>
                   </div>
@@ -130,7 +130,7 @@ function Events() {
                   />
                   <div class="image__overlay ">
                     <div class="image__title">
-                      <a href="/E19">Click here</a>
+                      <Link to="/E19">Click here</Link>
                     </div>
                     <p class="image__description">To Know More</p>
                   </div>
@@ -167,7 +167,7 @@ function Events() {
                   />
                   <div class="image__overlay ">
                     <div class="image__title">
-                      <a href="/E19">Click here</a>
+                      <Link to="/E19">Click here</Link>
                     </div>
                     <p class="image__description">To Know More</p>
                   </div>
@@ -202,7 +202,7 @@ function Events() {
                   />
                   <div class="image__overlay ">
                     <div class="image__title">
-                      <a href="/E19">Click here</a>
+                      <Link to="/E19">Click here</Link>
                     </div>
                     <p class="image__description">To Know More</p>
                   </div>
@@ -234,3 +234,4 @@ function Events() {
 }
 
 export default Events;
+

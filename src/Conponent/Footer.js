@@ -74,22 +74,22 @@ const Footer = () => {
                 <h2>Follow</h2>
                 <div className="row">
                   <div className="col-3 social ">
-                    <a href="https://www.facebook.com/bitsnss/">
+                    <a href="https://www.facebook.com/bitsnss/" target="_blank" rel="noopener noreferrer">
                       <FaFacebook size="2.9rem" color="white" />
                     </a>
                   </div>
                   <div className="col-3 social">
-                    <a href="https://t.me/nssbitsindri">
+                    <a href="https://t.me/nssbitsindri" target="_blank" rel="noopener noreferrer">
                       <FaTelegramPlane size="3rem" color="white" />
                     </a>
                   </div>
                   <div className="col-3 social">
-                    <a href="https://www.instagram.com/nssbitsindri/">
+                    <a href="https://www.instagram.com/nssbitsindri/" target="_blank" rel="noopener noreferrer">
                       <FaInstagram size="3rem" color="white" />
                     </a>
                   </div>
                   <div className="col-3 social">
-                    <a href="https://www.youtube.com/channel/UC7dOKpb4htlwViLRfHdH8Vw">
+                    <a href="https://www.youtube.com/channel/UC7dOKpb4htlwViLRfHdH8Vw" target="_blank" rel="noopener noreferrer">
                       <FaYoutube size="3rem" color="white" />
                     </a>
                   </div>
@@ -110,3 +110,4 @@ const Footer = () => {
 };
 
 export default Footer;
+

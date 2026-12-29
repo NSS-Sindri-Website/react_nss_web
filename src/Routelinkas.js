@@ -1,4 +1,4 @@
-import React,{lazy,Suspense} from "react";
+import React,{lazy,Suspense,useEffect} from "react";
 import Home from "./Conponent/Homecompo";
 import { BrowserRouter, Route, Routes, useLocation, Navigate } from "react-router-dom";
 import NssLoading from './NssLoading';
@@ -34,13 +34,14 @@ const E26=lazy(()=>import("./Conponent/E26"));
 
 function SiteRoutes() {
   const location=useLocation();
+  useEffect(()=>{window.scrollTo({top:0,behavior:"auto"})},[location.pathname]);
   if(location.pathname==='/admin')return <Navigate to="/nss-admin" replace/>;
   if(location.pathname==='/nss-admin'||location.pathname.startsWith('/nss-admin/'))return <NssAdmin key="admin" portal="admin"/>
   if(location.pathname==='/nss-user'||location.pathname.startsWith('/nss-user/'))return <NssAdmin key="user" portal="user"/>;
   return (
     <div>
         <Navbar />
-        <Routes>
+        <Suspense fallback={<NssLoading label="Loading page..."/>}><Routes>
           <Route path="/" element={<Home />} />
           <Route path="/AboutPage" element={<AboutPage />} />
           <Route path="/Eventdiscription" element={<PublicEvents Fallback={Eventsdiscription}/>} />
@@ -66,7 +67,7 @@ function SiteRoutes() {
           <Route path="/E25" element={<PublicEvents legacySession="2024-25" Fallback={E25}/>} />
           <Route path="/E26" element={<PublicEvents legacySession="2025-26" Fallback={E26}/>} />
           <Route path="/verify" element={<PublicVerify/>}/>
-        </Routes>
+        </Routes></Suspense>
         <Footer />
     </div>
   );

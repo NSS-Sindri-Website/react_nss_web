@@ -97,7 +97,7 @@ const ContactUs = () => {
                 <div className="address details">
                   {/* <i className="fas fa-map-marker-alt"></i> */}
                   <MapsHomeWorkTwoTone size="4rem" color="red" />
-<a href="https://www.google.com/maps/place/MF3F%2BH7Q+IT+building,+BIT,+Sindri,+Jharkhand+828123/@24.2737683,87.2518813,15z/data=!3m1!4b1!4m6!3m5!1s0x39f696e9be876ca9:0x62214906b388dcd7!7e2!8m2!3d23.6539553!4d86.4732361">
+<a href="https://www.google.com/maps/place/MF3F%2BH7Q+IT+building,+BIT,+Sindri,+Jharkhand+828123/@24.2737683,87.2518813,15z/data=!3m1!4b1!4m6!3m5!1s0x39f696e9be876ca9:0x62214906b388dcd7!7e2!8m2!3d23.6539553!4d86.4732361" target="_blank" rel="noopener noreferrer">
                   <div className="topic">Address</div>
                   <div className="text-one">BIT Sindri</div>
                   <div className="text-two">Dhanbad</div>
@@ -175,3 +175,4 @@ const ContactUs = () => {
 
 
 export default ContactUs;
+

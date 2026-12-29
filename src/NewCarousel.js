@@ -30,13 +30,7 @@ const Captions = (props) => {
     <>
       <div className="capi">
         <h1>Share Your ideas about Social Service work</h1>
-        <a href="/">
-          <button className="cbtn ch">
-            <Link as={Link} to="/ContactUs" className="nav-link">
-              Click Here
-            </Link>
-          </button>
-        </a>
+        <Link to="/ContactUs" className="cbtn ch nav-link">Click Here</Link>
       </div>
     </>
   );
@@ -109,3 +103,4 @@ export default NewCarousel;
 // }
 
 // export default NewCarousel;
+
