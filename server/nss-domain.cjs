@@ -64,19 +64,21 @@ function approveRecord(record,actor,{decision,remarks='',at,forwardToSuperAdmin=
   requirePermission(actor,'approval');
   invariant(record&&['pending_president','pending_super_admin'].includes(record.status),'Record is not awaiting approval',409);
   invariant(actor.uid&&actor.uid!==record.createdBy,'An applicant cannot approve their own request',403);
-  invariant(['approve','reject'].includes(decision),'Invalid decision');
+  invariant(['approve','request_changes','reject'].includes(decision),'Invalid decision');
   const role=record.status==='pending_president'?'president':'super_admin';
   invariant(actor.roles.includes(role),'This stage belongs to another approver',403);
   invariant(!record.approvals.some(a=>a.uid===actor.uid),'Two different users must approve',403);
-  if(decision==='reject')invariant(typeof remarks==='string'&&remarks.trim().length>0,'Enter a reason for the requested changes');const comment=cleanText(remarks,2000);
+  if(decision!=='approve')invariant(typeof remarks==='string'&&remarks.trim().length>0,'Enter a reason for the requested changes');const comment=cleanText(remarks,2000);
   const a={uid:actor.uid,name:cleanText(actor.name||actor.email||'Authorized user',150,true),role,decision,remarks:comment,at};
-  const status=decision==='reject'?'changes_requested':role==='president'&&forwardToSuperAdmin===true?'pending_super_admin':'approved';
-  return {...record,status,approvals:[...record.approvals,a],history:[...record.history,{...a,action:decision}],updatedAt:at};
+  const rejectionCount=(record.rejectionCount||0)+(decision==='reject'?1:0);
+  const status=decision==='request_changes'?'changes_requested':decision==='reject'?(rejectionCount>=2?'rejected_final':'rejected'):role==='president'&&forwardToSuperAdmin===true?'pending_super_admin':'approved';
+  return {...record,status,rejectionCount,approvals:[...record.approvals,a],history:[...record.history,{...a,action:decision}],updatedAt:at};
 }
-function resubmitRecord(record,actor,details,at) {
-  invariant(record.status==='changes_requested','Only rejected requests may be resubmitted',409);
+function resubmitRecord(record,actor,details,at,remarks='') {
+  invariant(['changes_requested','rejected'].includes(record.status),'Only returned or first-rejected requests may be resubmitted',409);
+  const comment=cleanText(remarks,2000,true);
   invariant(actor.active&&record.createdBy===actor.uid,'Only the original submitter can resubmit',403);
-  return {...record,details,revision:record.revision+1,status:'pending_president',approvals:[],history:[...record.history,{action:'resubmitted',uid:actor.uid,at}],updatedAt:at};
+  return {...record,details,revision:record.revision+1,status:'pending_president',approvals:[],history:[...record.history,{action:record.status==='rejected'?'reopened':'resubmitted',uid:actor.uid,name:actor.name||'Requester',at,remarks:comment}],updatedAt:at};
 }
 function paymentFromBill(record,actor,{id,paidDate,mode,reference='',at}) {
   requirePermission(actor,'financeWrite');

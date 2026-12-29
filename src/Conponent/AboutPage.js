@@ -10,18 +10,18 @@ const AboutPage = () => {
         </div>
         <div className="divDec">
           <p>
-            The National Service Scheme (NSS) is a Central Sector Scheme of
+            <strong>The National Service Scheme (NSS)</strong> is a Central Sector Scheme of
             Government of India, Ministry of Youth Affairs & Sports. NSS B.I.T
             Sindri provides a diversified and integrated platform wherein
-            students can engage in social activities apart from their academics.
-            It intends to impart life skills, team spirit and social wellbeing
+            students can engage in <strong>social activities</strong> apart from their academics.
+            It intends to impart <strong>life skills, team spirit and social wellbeing</strong>
             in the students. It inculcates the idea of community development via
-            collateral efforts of selfless volunteers.
+            collateral efforts of <strong>selfless volunteers</strong>.
           </p>
           <p>
             <strong>Establishment:</strong> By Ministry of Education & Culture,
             Govt. of India in collaboration with State Government in 1969 within
-            37 selected Universities. NSS B.I.T Sindri was established in 2018
+            37 selected Universities. NSS B.I.T Sindri was established in <strong>2018</strong>
             and got registered in 2020. Our Professor In-Charge is Dr.
             Raghunandan Sir. NSS BIT Sindri is still strengthening its roots in
             the campus and the district.

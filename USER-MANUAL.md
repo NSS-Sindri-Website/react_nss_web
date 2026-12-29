@@ -294,3 +294,8 @@ President, Super Admin, Vice President and Secretary can view all approvals; oth
 ## Home hero and gallery
 
 Super Admin and President can directly manage homepage hero slides. Content Manager and Technical Head submit create, edit, reorder or delete requests for President review. Select multiple images, choose draft or published, configure animation (fade, slide, none), auto-scroll and duration (3–30 seconds). Gallery uploads automatically save without crop or frame adjustment; the publish checkbox is on by default.
+
+## Approval and photo limits update
+The approval list is compact; expand request details to view the attendance list, event dates, and approval history. Enter a reason for Request changes or Reject. A returned request can be resent with a comment (edit content or attendance where available). A first rejection may be reopened with a comment; second rejection is final. Homepage hero supports up to four images (5 MB each); gallery up to 100 (4 MB each); event up to five (2.6 MB each). Use the Desktop or Mobile hero preview to check the framing.
+
+Public first visit per browser tab session shows the approved 1-second NSS logo splash, with red progress bar, smooth fade, and reduced-motion handling. The admin login and internal navigation do not replay this screen.

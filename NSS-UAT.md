@@ -208,3 +208,8 @@ Homepage aggregates published notices and sponsor logos in the cached home respo
 ### Homepage hero and gallery
 
 Hero uses the namespaced hero collection and shared Cloudinary assets; the default homepage image remains as a fallback when no slide is published. Content Manager and Technical Head changes require approval. Gallery uploads save directly with original aspect ratio. Approval list returns display names for referenced events and volunteers only after access filtering.
+
+## December 30 update
+Hero 4 images, 5 MB original size; Gallery 100 images, 4 MB original size; Events 5 images per event, 2.6 MB. Hero/gallery optimized locally to 2.6 MB for Vercel upload, oversized original files rejected before compression. Record limits are checked by the server with optimistic capacity guards; no automatic deletion of existing records. Approval decisions distinguish request_changes from reject; original requester must provide a comment when resending/reopening, and explicit second rejection is final. Attendance corrections preserve optimistic record versions and display names/branch only in expanded detail.
+
+Public first visit per browser tab session shows the approved 1-second NSS logo splash, with red progress bar, smooth fade, and reduced-motion handling. The admin login and internal navigation do not replay this screen.
