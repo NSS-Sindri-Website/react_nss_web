@@ -197,3 +197,6 @@ The live Super Admin migration verified a consistent source snapshot of 983 docu
 
 ### Inbox and upload cleanup
 - Oversized still images are resized and JPEG-compressed in the browser before upload. PDFs and videos retain explicit size limits. Contacts use shared, persistent read/unread status. Migration and test cards are removed from the regular UI; database isolation and migration safeguards remain intact.
+
+### Media permission fix
+- Shared content-hash public IDs remain unchanged; uploads use the current environment's authorized physical asset folder. No broader key permissions are required. Synthetic diagnostics on UAT are Super Admin only, and are hidden unless the explicit media-qa query is supplied on login.

@@ -28,3 +28,4 @@ test('Cloudinary upload uses the authorized dynamic asset folder and signs all f
   for(const key of ['NSS_DATA_NAMESPACE','NSS_CLOUDINARY_CLOUD_NAME','NSS_CLOUDINARY_API_KEY','NSS_CLOUDINARY_API_SECRET']){if(saved[key]===undefined)delete process.env[key];else process.env[key]=saved[key];}
  }
 });
+test('provider error categorization is useful and never echoes raw response credentials',async()=>{const r={status:403,json:async()=>({error:{message:'Folder access denied for api key SECRET_EXAMPLE'}})};assert.equal(await cloud.failure(r,'upload'),'Cloudinary upload failed (HTTP 403): folder access denied')});
