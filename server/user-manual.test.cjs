@@ -19,7 +19,7 @@ test('manual tab wired to role-aware guide; approval stages and mobile styles ar
  const {approvalStages}=await load();assert.equal(approvalStages.length,4);assert.match(approvalStages[1][0],/President/);assert.match(approvalStages[2][0],/Super Admin/);
  const read=f=>fs.readFileSync(path.join(__dirname,'../src',f),'utf8');
  assert.match(read('NssAdmin.js'),/menu==='User Manual'\?<NssUserManual user=\{user\} allowed=\{allowed\}/);
- const ui=read('NssUserManual.js');assert.match(ui,/user\.roles\.includes\(role\)/);assert.match(ui,/YOUR ROLE/);assert.match(ui,/Changes requested/);assert.match(ui,/not currently exposed/);assert.match(ui,/Action-by-action approval rules/);
+ const ui=read('NssUserManual.js');assert.match(ui,/user\.roles\.includes\(role\)/);assert.match(ui,/YOUR ROLE/);assert.match(ui,/Changes requested/);assert.match(ui,/Edit and resubmit/);assert.match(ui,/Action-by-action approval rules/);
  assert.match(read('NssAdmin.css'),/\.nss-manual-current\{/);
 });
 

@@ -12,3 +12,26 @@
 @media(max-width:480px){.nss-site-nav{gap:9px;padding:10px 12px}.nss-site-brand{white-space:normal;gap:6px;min-width:0}.nss-site-brand img{width:29px;height:29px;flex:none}.nss-site-brand small{font-size:10px}.nss-site-toggle{flex:none}.nss-home .nss-public-grid{gap:12px}.nss-home .nss-public{padding:30px 14px}.nss-hero h1{font-size:clamp(40px,12vw,62px)}.nss-hero-actions a{min-height:44px}.nss-home .nss-hero-copy{gap:14px}}
 
 .nss-popup[open]{position:fixed;inset:0;margin:auto;max-width:calc(100vw - 32px)}
+
+/* Public home: natural-sized masonry, upcoming events and sponsor ribbon. */
+.nss-gallery-masonry{columns:3;column-gap:12px;margin-bottom:18px}
+.nss-gallery-masonry .nss-gallery-tile{break-inside:avoid;display:inline-block;width:100%;margin:0 0 12px;border-radius:12px;overflow:hidden;background:transparent;vertical-align:top}
+.nss-gallery-masonry .nss-gallery-photo{display:block;width:100%;height:auto;aspect-ratio:auto;padding:0;border:0;background:transparent;overflow:hidden}
+.nss-gallery-masonry .nss-gallery-photo img{display:block;width:100%;height:auto;aspect-ratio:auto;object-fit:unset;transform:none}
+.nss-gallery-tile .nss-public-card-body{padding:8px 4px;font-size:.9rem}
+.nss-upcoming-list{display:grid;gap:12px}
+.nss-upcoming-card{display:flex;align-items:flex-start;gap:18px;padding:20px;border:1px solid #d9e1eb;border-radius:14px;background:white;color:#152a4a}
+.nss-upcoming-card time{font-weight:700;flex:0 0 110px;color:#a51e36}
+.nss-upcoming-card h3{margin:0 0 8px}.nss-upcoming-card p{margin:0;color:#52647a}
+.nss-impact-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.nss-impact-grid article{padding:24px 14px;background:#fff;border:1px solid #dbe3ec;border-top:3px solid #ad213c;border-radius:14px;text-align:center;color:#182c50}
+.nss-impact-grid strong{display:block;font-size:clamp(1.8rem,3vw,2.7rem);line-height:1.15;color:#28366c}
+.nss-impact-grid h3{font-size:1rem;margin:12px 0 6px}.nss-impact-grid p{color:#607087;margin:0;font-size:.9rem}
+.nss-sponsor-window{overflow:auto;padding:12px 0;scrollbar-width:thin}
+.nss-sponsor-track{display:flex;gap:16px;align-items:stretch;width:max-content;margin:auto}.nss-sponsor-track.scrolling{animation:nss-sponsor-scroll 35s linear infinite;margin-left:0}
+.nss-sponsor-window:hover .nss-sponsor-track,.nss-sponsor-window:focus-within .nss-sponsor-track{animation-play-state:paused}
+.nss-sponsor-tile{width:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;background:#fff;border-radius:10px;border:1px solid #dde4eb;text-align:center}
+.nss-sponsor-tile img{width:100%;height:74px;object-fit:contain}.nss-sponsor-tile span{font-size:.85rem;color:#28366c}
+@keyframes nss-sponsor-scroll{to{transform:translateX(calc(-50% - 8px))}}
+@media(prefers-reduced-motion:reduce){.nss-sponsor-track.scrolling{animation:none}}
+@media(max-width:720px){.nss-gallery-masonry{columns:2;column-gap:8px}.nss-gallery-masonry .nss-gallery-tile{margin-bottom:8px}.nss-impact-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.nss-impact-grid article{padding:16px 10px}.nss-upcoming-card{display:block;padding:15px}.nss-upcoming-card time{display:block;margin-bottom:8px}.nss-sponsor-tile{width:128px}}

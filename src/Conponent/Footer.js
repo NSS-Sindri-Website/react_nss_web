@@ -97,11 +97,8 @@ const Footer = () => {
               </div>
             </div>
 
-            <div className="mt-5">
-              <p className=" text-center  copy">
-                Copyright ©️ NSS BIT SINDRI | All rights reserved.
-              </p>
-            </div>
+            <div className="nss-footer-map"><h2>Find us</h2><p>Administrative Building, BIT Sindri, Dhanbad, Jharkhand</p><iframe title="BIT Sindri Administrative Building location" src="https://maps.google.com/maps?q=BIT%20Sindri%20Administrative%20Building%2C%20Dhanbad%2C%20Jharkhand&t=&z=16&ie=UTF8&iwloc=&output=embed" loading="lazy" referrerPolicy="no-referrer-when-downgrade"/><a href="https://www.google.com/maps/search/?api=1&query=BIT%20Sindri%20Administrative%20Building%2C%20Dhanbad" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></div>
+            <div className="mt-5"><p className="text-center copy">&copy; 2018-{new Date().getFullYear()+(new Date().getMonth()>=3?1:0)} NSS BIT SINDRI. All rights reserved.</p></div>
           </div>
         </div>
       </footer>

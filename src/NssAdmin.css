@@ -242,3 +242,8 @@
 @media(max-width:600px){.nss-strength-grid{font-size:11px}.nss-strength-grid th,.nss-strength-grid td{padding:9px 2px}.nss-strength-grid th{overflow-wrap:anywhere}.nss-admin .nss-list-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.nss-admin .nss-list-filters>label,.nss-admin .nss-list-filters>button,.nss-admin .nss-list-filters input,.nss-admin .nss-list-filters select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.nss-admin .nss-list-filters input[type=date]{display:block;appearance:none;-webkit-appearance:none;min-height:44px}.nss-admin .nss-list-filters input[type=date]::-webkit-date-and-time-value{text-align:left;min-width:0}}
 
 .nss-contact-record.unread{border-color:#78b89a;background:#effaf3}.nss-contact-status{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.nss-contact-status span{font-size:12px;padding:3px 8px;border-radius:12px;font-weight:700;color:#53647b;background:#e8edf2}.nss-contact-status span.unread{color:#11643e;background:#d1eedc}.nss-contact-record .nss-inline-actions .nss-button{white-space:normal}
+
+.nss-approval-fields{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2fr);gap:.5rem .8rem;margin:10px 0;padding:12px;border:1px solid #d9e1eb;border-radius:8px;overflow-wrap:anywhere}
+.nss-approval-fields dt{font-weight:600;text-transform:capitalize;color:#5a687b}.nss-approval-fields dd{margin:0;min-width:0}
+.nss-approval-fields .nss-approval-fields{display:block;padding:5px}.nss-approval-fields .nss-approval-fields dd{margin-bottom:6px}
+@media(max-width:480px){.nss-approval-fields{grid-template-columns:1fr;gap:3px}.nss-approval-fields dd{padding-bottom:8px;border-bottom:1px solid #e7ebf0}}

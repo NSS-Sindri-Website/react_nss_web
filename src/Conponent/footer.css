@@ -126,3 +126,6 @@ footer {
     font-size: 1rem;
   }
 }
+
+
+.nss-footer-map{width:min(100%,560px);max-width:100%;margin:26px auto 0;padding:0 14px;text-align:center;color:white}.nss-footer-map h2{font-size:1.25rem}.nss-footer-map p{color:#dce3f1}.nss-footer-map iframe{width:100%;height:200px;border:0;border-radius:12px;display:block}.nss-footer-map a{display:inline-block;margin:12px 0;color:white;text-decoration:underline}

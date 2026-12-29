@@ -282,3 +282,11 @@ A President may select Approve & publish directly or tick Forward to Super Admin
 - Storage: Technical Head, Vice President, President and Super Admin; database breakdown plus Cloudinary quota (account API if available; estimated quota clearly marked). Warning at 75%. Only UAT compares both data environments.
 - Audit: Super Admin operations do not create NSS audit records, including deletion; only Super Admin can delete existing audit records. Existing historical records are retained unless explicitly deleted. Approval identities and required business metadata remain intact.
 - Backup automation is intentionally deferred.
+
+## Sponsorship Head
+
+Sign in as User with the permanent ID `nss-sponsorship-head`. Open Sponsors, add a partner name and logo, set order and publication visibility, then save. The request is published after President review. The homepage displays the Partners in Service ribbon once sponsors are published.
+
+## Updated approvals and upcoming events
+
+President, Super Admin, Vice President and Secretary can view all approvals; other roles see only their own. Request changes requires a reason. Returned record edits can be edited and resubmitted from Approvals. Upcoming Events displays published, non-archived notices dated today or later.

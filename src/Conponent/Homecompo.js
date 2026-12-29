@@ -2,7 +2,7 @@ import React,{lazy,useEffect,useRef,useState,Suspense} from 'react';
 import {Link} from 'react-router-dom';
 import About from './About';
 
-import {PublicPeople,PublicEvents,PublicGallery,PublicNotices} from '../NssPublic';
+import {PublicPeople,PublicEvents,PublicGallery,PublicNotices,PublicSponsors,PublicImpact} from '../NssPublic';
 import NssBanner from '../NssBanner';
 import '../NssTheme.css';
 
@@ -22,6 +22,8 @@ export default function Homecompo(){
    </section>
    <PublicNotices/>
    <About/>
+   <PublicImpact/>
+   <PublicSponsors/>
    <PublicEvents Fallback={EventsHome} compact/>
    <PublicPeople Fallback={PostBearer} leaders compact/>
    <PublicGallery Fallback={Gallery} compact/>

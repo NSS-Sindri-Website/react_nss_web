@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('node:crypto'),db=require('./firebase-rest.cjs'),{invariant}=require('./nss-domain.cjs');
 // Only business data. Sessions, credentials, invites, logs, rate limits and export snapshots are environment-specific.
-const collections=Object.freeze(['assets','gallery','events','volunteers','notices','documents','banners','budgetCategories','ledger','attendance','volunteerService','serviceHoursSettings','migrationStatus','approvals','certificateReservations','certificateMemberReservations','certificates','contacts','legacyMemberReview']);
+const collections=Object.freeze(['assets','gallery','events','volunteers','notices','sponsors','documents','banners','budgetCategories','ledger','attendance','volunteerService','serviceHoursSettings','migrationStatus','approvals','certificateReservations','certificateMemberReservations','certificates','contacts','legacyMemberReview']);
 const phrase='SYNC PRODUCTION TO UAT';
 function authorize(actor){invariant(actor?.active===true&&actor.roles.includes('super_admin'),'Only Super Admin can sync production data',403);invariant(db.config().namespace==='uat'&&process.env.VERCEL_ENV==='preview','Sync is restricted to the UAT preview',403);}
 function canonical(value){if(Array.isArray(value))return value.map(canonical);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])]));return value;}

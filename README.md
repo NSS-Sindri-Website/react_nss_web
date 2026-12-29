@@ -30,3 +30,7 @@ See [NSS-UAT.md](NSS-UAT.md) for the architecture, component and API reference, 
 - Storage: Technical Head, Vice President, President and Super Admin; database breakdown plus Cloudinary quota (account API if available; estimated quota clearly marked). Warning at 75%. Only UAT compares both data environments.
 - Audit: Super Admin operations do not create NSS audit records, including deletion; only Super Admin can delete existing audit records. Existing historical records are retained unless explicitly deleted. Approval identities and required business metadata remain intact.
 - Backup automation is intentionally deferred.
+
+### Public content and office approvals
+
+The public home API includes upcoming-event notices and sponsors; the sponsors collection is namespaced in MySQL and shares Cloudinary URLs with other public assets. The Sponsorship Head has sponsor-specific access and follows the standard approval workflow. Approval listing and attachment access are enforced on the server, with read-all reserved for President, Super Admin, Vice President and Secretary.

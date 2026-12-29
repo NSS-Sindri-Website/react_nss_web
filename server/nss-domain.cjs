@@ -1,6 +1,6 @@
 'use strict';
 
-const ROLES = Object.freeze(['super_admin','president','secretary','treasurer','content_manager','alumni_incharge','auditor','event_manager','vice_president','technical_head']);
+const ROLES = Object.freeze(['super_admin','president','secretary','treasurer','content_manager','alumni_incharge','auditor','event_manager','vice_president','technical_head','sponsorship_head']);
 const PERMISSIONS = Object.freeze({
   content: ['technical_head','vice_president','super_admin','president','secretary','content_manager'],
   volunteers: ['technical_head','vice_president','super_admin','president','alumni_incharge'],
@@ -14,7 +14,8 @@ const PERMISSIONS = Object.freeze({
   passwordReset: ['super_admin','president'],
   banners: ['technical_head','vice_president','super_admin','president','event_manager'],
   storageRead: ['super_admin','technical_head','president','vice_president'],
-  approvalReadAll: ['super_admin','president','vice_president','technical_head'],
+  approvalReadAll: ['super_admin','president','vice_president','secretary'],
+  sponsors: ['super_admin','president','sponsorship_head'],
 });
 
 class DomainError extends Error {
@@ -66,7 +67,7 @@ function approveRecord(record,actor,{decision,remarks='',at,forwardToSuperAdmin=
   const role=record.status==='pending_president'?'president':'super_admin';
   invariant(actor.roles.includes(role),'This stage belongs to another approver',403);
   invariant(!record.approvals.some(a=>a.uid===actor.uid),'Two different users must approve',403);
-  const comment=cleanText(remarks,2000,decision==='reject');
+  if(decision==='reject')invariant(typeof remarks==='string'&&remarks.trim().length>0,'Enter a reason for the requested changes');const comment=cleanText(remarks,2000);
   const a={uid:actor.uid,name:cleanText(actor.name||actor.email||'Authorized user',150,true),role,decision,remarks:comment,at};
   const status=decision==='reject'?'changes_requested':role==='president'&&forwardToSuperAdmin===true?'pending_super_admin':'approved';
   return {...record,status,approvals:[...record.approvals,a],history:[...record.history,{...a,action:decision}],updatedAt:at};

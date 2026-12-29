@@ -200,3 +200,7 @@ The live Super Admin migration verified a consistent source snapshot of 983 docu
 
 ### Media permission fix
 - Shared content-hash public IDs remain unchanged; uploads use the current environment's authorized physical asset folder. No broader key permissions are required. Synthetic diagnostics on UAT are Super Admin only, and are hidden unless the explicit media-qa query is supplied on login.
+
+### Upcoming events, sponsors and approval visibility
+
+Homepage aggregates published notices and sponsor logos in the cached home response. The Sponsors collection uses the existing namespaced MySQL document store and shared Cloudinary image URLs. Sponsorship Head can submit logo/name/order changes for approval. President and Super Admin can publish directly. Approvals are read-all only for President, Super Admin, Vice President and Secretary; other roles list only records created by their own account. Returned workspace save requests can be revised using the original optimistic version, then resubmitted.

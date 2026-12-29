@@ -2,8 +2,8 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),d=require('./nss-domain.cjs'),db=require('./firebase-rest.cjs'),storage=require('./storage-usage.cjs'),role=require('./role-auth.cjs');
 test('Technical Head sees operational components and storage but has no approval or credential authority',()=>{
  const actor={active:true,roles:['technical_head']};
- for(const p of ['content','volunteers','financeRead','financeWrite','certificates','exportRequest','officeRead','banners','storageRead','approvalReadAll'])assert.ok(d.hasPermission(actor,p),p);
- for(const p of ['approval','passwordReset','users'])assert.ok(!d.hasPermission(actor,p),p);
+ for(const p of ['content','volunteers','financeRead','financeWrite','certificates','exportRequest','officeRead','banners','storageRead'])assert.ok(d.hasPermission(actor,p),p);
+ for(const p of ['approval','passwordReset','users','approvalReadAll'])assert.ok(!d.hasPermission(actor,p),p);
  assert.equal(role.roleId('technical_head'),'nss-technical-head');assert.throws(()=>role.canManage({active:true,roles:['president']},'technical_head',{creating:true}),/Only Super Admin/);
  assert.equal(d.hasPermission({active:true,roles:['president']},'storageRead'),true);assert.equal(d.hasPermission({active:true,roles:['vice_president']},'storageRead'),true);
 });
