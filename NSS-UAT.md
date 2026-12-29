@@ -166,3 +166,12 @@ As of this code revision, automated synthetic tests pass locally; deployed brows
 
 ### Latest approval and data isolation policy
 President approval publishes a request unless the President chooses Forward to Super Admin. Forwarded requests remain pending until Super Admin approves; self-approval remains disallowed. Content Manager may directly create, update, reorder and delete gallery records; President and Super Admin can also delete. Deleting a gallery record does not destroy shared media. Only Super Admin may delete audit entries, including legacy deletion receipts; no replacement receipt is written.
+
+## MySQL migration (staged UAT only)
+
+The cPanel gateway is an HTTPS server-to-server bridge, with HMAC-authenticated requests, separate database users, replay protection on writes, optimistic concurrency, and UAT/production isolation. See cpanel/schema.sql and gateway-config.example.php. The config belongs outside public_html with restricted permissions; never commit real credentials. Firebase Auth remains the verified email identity provider. Cloudinary originals are retained by reference.
+
+1. Set UAT-only NSS_MYSQL_GATEWAY_URL, NSS_MYSQL_UAT_KEY, NSS_MYSQL_PROD_READ_KEY, and NSS_MYSQL_MIGRATION_ALLOWED=true in Vercel. Do not set NSS_DATA_BACKEND yet.
+2. Confirm UAT editing is paused. Super Admin's temporary Dashboard panel reads a bounded consistent Firestore snapshot, copies stable IDs, resets role sessions, verifies every document fingerprint and rejects divergent destinations. Source remains untouched.
+3. After verified snapshot plus successful isolation tests, set NSS_DATA_BACKEND=mysql and remove migration flag, redeploy UAT. Confirm records, public images, live workflows, storage and regression tests. Never switch to empty SQL. Old deployments and source remain rollback references; do not allow edits on both sides.
+4. Production initial copy is separately authorized and verified; use distinct write credentials and namespace prod. UAT receives only production SELECT credentials. Never automatically sync during routine release.

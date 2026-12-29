@@ -2,7 +2,7 @@ const inflight=new Map(),cache=new Map(),publicListeners=new Set(),privateListen
 const freshnessKey="nss-public-refresh-until",privateKey="nss-private-refresh";let generation=0;
 const readKey=(query,token)=>JSON.stringify([query,token||'']);
 const cacheable=(q,t)=>!!q&&!q.fresh&&((!!q.public&&q.public!=='banners')||!!(t&&q.collection));
-const readOnlyActions=new Set(['storageUsage','productionSyncPreview','report','auditPage','attendanceForEvent','volunteerServiceReport','exportDownload','attachment','runIsolatedQa','migrationStatus']);
+const readOnlyActions=new Set(['mysqlMigrationBegin','mysqlMigrationCopy','mysqlMigrationFinalize','storageUsage','productionSyncPreview','report','auditPage','attendanceForEvent','volunteerServiceReport','exportDownload','attachment','runIsolatedQa','migrationStatus']);
 function needsFreshPublic(){try{return Number(localStorage.getItem(freshnessKey)||0)>Date.now()}catch{return false}}
 function clearMatching(predicate){generation++;for(const [k,v] of cache)if(predicate(v))cache.delete(k)}
 function invalidatePublic(){clearMatching(v=>v.public);try{localStorage.setItem(freshnessKey,String(Date.now()+120000))}catch{}publicListeners.forEach(fn=>fn());}

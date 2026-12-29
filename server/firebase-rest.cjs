@@ -4,6 +4,8 @@ const crypto=require('node:crypto');
 const {AsyncLocalStorage}=require('node:async_hooks');
 const qaContext=new AsyncLocalStorage(),readContext=new AsyncLocalStorage();
 const {DomainError,invariant}=require('./nss-domain.cjs');
+const sql=require('./mysql-storage.cjs');
+const mysqlEnabled=()=>process.env.NSS_DATA_BACKEND==='mysql';
 let cachedToken=null;const pendingTokens=new Map();
 function config(){
   invariant(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'Firebase service account not configured',503);
@@ -43,19 +45,21 @@ function name(collection,id){invariant(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(coll
 function collectionName(collection){return name(collection,'placeholder').replace(/\/placeholder$/,'');}
 async function request(method,resource,body){
  const response=await fetch('https://firestore.googleapis.com/v1/'+resource,{method,headers:{Authorization:`Bearer ${await accessToken()}`,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
- if(response.status===404)return null;if(!response.ok){if([409,412].includes(response.status))throw new DomainError('Record changed; reload before retry',409);throw new DomainError('Firebase request failed',response.status===403?403:503);}
+ if(response.status===404)return null;if(!response.ok){if([409,412].includes(response.status))throw new DomainError('Record changed; reload before retry',409);if(response.status===429)throw new DomainError('Firebase quota exhausted; retry after quota reset',503);throw new DomainError('Firebase request failed',response.status===403?403:503);}
  return response.json();
 }
-async function get(collection,id){let r=await request('GET',name(collection,id));return r?fromDocument(r):null;}
-async function list(collection,max=3000){let pageToken='',rows=[];do{const r=await request('GET',collectionName(collection)+'?'+new URLSearchParams({pageSize:'300',...(pageToken?{pageToken}:{})}));rows.push(...(r?.documents||[]).map(fromDocument));pageToken=r?.nextPageToken||'';invariant(rows.length<=max,'Collection exceeds safe report limit',413);}while(pageToken);return rows;}
+async function get(collection,id){if(mysqlEnabled()){name(collection,id);return sql.send(config().namespace,'get',{collection,id},!!readContext.getStore());}let r=await request('GET',name(collection,id));return r?fromDocument(r):null;}
+async function list(collection,max=3000){if(mysqlEnabled()){collectionName(collection);return sql.send(config().namespace,'list',{collection,max},!!readContext.getStore());}let pageToken='',rows=[];do{const r=await request('GET',collectionName(collection)+'?'+new URLSearchParams({pageSize:'300',...(pageToken?{pageToken}:{})}));rows.push(...(r?.documents||[]).map(fromDocument));pageToken=r?.nextPageToken||'';invariant(rows.length<=max,'Collection exceeds safe report limit',413);}while(pageToken);return rows;}
 async function whereEqual(collection,field,equals,max=3000){
  invariant(/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(field),'Invalid query field');
+ if(mysqlEnabled()){collectionName(collection);return sql.send(config().namespace,'whereEqual',{collection,field,equals,max},!!readContext.getStore());}
  const parent=collectionName(collection).replace(/\/[^/]+$/,'');
  const response=await request('POST',parent+':runQuery',{structuredQuery:{from:[{collectionId:collection}],where:{fieldFilter:{field:{fieldPath:field},op:'EQUAL',value:value(equals)}},limit:max+1}});
  const result=(response||[]).filter(x=>x.document).map(x=>fromDocument(x.document));invariant(result.length<=max,'Collection exceeds safe report limit',413);return result;
 }
 // Sorted Firestore cursor: date filtering uses the existing single-field at index.
 async function auditPage({size,actor='',from='',to='',cursor=null}){
+ if(mysqlEnabled())return sql.send(config().namespace,'auditPage',{size,actor,from,to,cursor},!!readContext.getStore());
  const parent=collectionName('audit').replace(/\/[^/]+$/,'');
  const where=[];if(from)where.push({fieldFilter:{field:{fieldPath:'at'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:from}}});if(to)where.push({fieldFilter:{field:{fieldPath:'at'},op:'LESS_THAN',value:{stringValue:to}}});
  const base={from:[{collectionId:'audit'}],orderBy:[{field:{fieldPath:'at'},direction:'DESCENDING'},{field:{fieldPath:'__name__'},direction:'DESCENDING'}],...(where.length?{where:where.length===1?where[0]:{compositeFilter:{op:'AND',filters:where}}}:{})};
@@ -78,6 +82,7 @@ async function commit(writes){
  invariant(!readContext.getStore(),'Cross-namespace access is read-only',403);
  invariant(Array.isArray(writes)&&writes.length>0&&writes.length<=450,'Invalid number of writes');
  const qa=qaContext.getStore();if(qa){const prefix=config().base+'/nssWorkspaces/'+qa.namespace+'/';for(const w of writes){const target=w.update?.name||w.delete;invariant(typeof target==='string'&&target.startsWith(prefix),'QA write escaped isolated workspace',403);if(w.update)qa.documents.add(target);}}
+ if(mysqlEnabled()){const namespace=config().namespace;return sql.send(namespace,'commit',{writes:writes.map(w=>sql.parseWrite(w,namespace,decode))});}
  return request('POST',config().base+':commit',{writes});
 }
 async function withQaWorkspace(fn){
@@ -105,5 +110,25 @@ async function readLegacyContacts(){
 function permittedReadNamespace(namespace){return !qaContext.getStore()&&(namespace==="prod"||(namespace==="uat"&&process.env.NSS_DATA_NAMESPACE==="prod"&&!process.env.VERCEL_ENV&&process.env.NSS_ALLOW_PRODUCTION_SEED==="true"));}
 function listFromNamespace(namespace,collection){invariant(permittedReadNamespace(namespace),"Invalid source namespace",403);return readContext.run(namespace,()=>list(collection));}
 function getFromNamespace(namespace,collection,id){invariant(permittedReadNamespace(namespace),"Invalid source namespace",403);return readContext.run(namespace,()=>get(collection,id));}
-module.exports={listFromNamespace,getFromNamespace,readLegacyContacts,auditPage,config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,remove,commit,verifyIdToken,withQaWorkspace};
+
+function strictDecode(v){
+ invariant(v&&typeof v==='object','Invalid Firebase field',503);
+ if('integerValue' in v){const n=Number(v.integerValue);invariant(Number.isSafeInteger(n),'Unsupported integer precision; manual migration required',409);return n;}
+ if('arrayValue' in v)return (v.arrayValue.values||[]).map(strictDecode);
+ if('mapValue' in v)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,strictDecode(x)]));
+ invariant(['nullValue','booleanValue','stringValue','doubleValue','timestampValue'].some(k=>k in v),'Unsupported Firebase field type; migration stopped',409);
+ return decode(v);
+}
+async function firestoreSnapshotCollections(readTime){
+ invariant(config().namespace==='uat'&&!qaContext.getStore()&&!readContext.getStore(),'Snapshot is restricted to UAT',403);
+ let pageToken='',all=[];do{const r=await request('POST',config().base+'/nssWorkspaces/uat:listCollectionIds',{pageSize:100,readTime,...(pageToken?{pageToken}:{})});all.push(...(r?.collectionIds||[]));pageToken=r?.nextPageToken||'';invariant(all.length<=100,'Too many collections; review migration inventory',413);}while(pageToken);
+ return [...new Set(all)].sort();
+}
+async function firestoreSnapshotCollection(collection,readTime){
+ invariant(config().namespace==='uat'&&!qaContext.getStore()&&!readContext.getStore(),'Snapshot is restricted to UAT',403);let pageToken='',rows=[];
+ do{const r=await request('GET',collectionName(collection)+'?'+new URLSearchParams({pageSize:'300',readTime,...(pageToken?{pageToken}:{})}));rows.push(...(r?.documents||[]).map(x=>({id:x.name.split('/').pop(),data:Object.fromEntries(Object.entries(x.fields||{}).map(([k,v])=>[k,strictDecode(v)]))})));pageToken=r?.nextPageToken||'';invariant(rows.length<=20000,'Too many documents; manual migration required',413);}while(pageToken);
+ return rows;
+}
+
+module.exports={firestoreSnapshotCollections,firestoreSnapshotCollection,listFromNamespace,getFromNamespace,readLegacyContacts,auditPage,config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,remove,commit,verifyIdToken,withQaWorkspace};
 
