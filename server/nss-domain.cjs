@@ -16,6 +16,7 @@ const PERMISSIONS = Object.freeze({
   storageRead: ['super_admin','technical_head','president','vice_president'],
   approvalReadAll: ['super_admin','president','vice_president','secretary'],
   sponsors: ['super_admin','president','sponsorship_head'],
+  hero: ['super_admin','president','content_manager','technical_head'],
 });
 
 class DomainError extends Error {

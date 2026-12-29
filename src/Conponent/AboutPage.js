@@ -1,4 +1,5 @@
 import React from "react";
+import "./About.css";
 
 const AboutPage = () => {
   return (
@@ -115,3 +116,4 @@ const AboutPage = () => {
 };
 
 export default AboutPage;
+

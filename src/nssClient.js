@@ -13,7 +13,7 @@ export function subscribePrivate(fn){privateListeners.add(fn);return()=>privateL
 export function clearSessionCache(token){clearMatching(v=>v.token===token)}
 export function peekApi(query,token){return cache.get(readKey(query,token))?.data}
 export function api(query,token,body){
- if(body)return request(query,token,body).then(data=>{if(token&&!readOnlyActions.has(body.action))invalidatePrivate();if(token&&["save","reorder","galleryDelete","galleryBulkDelete","bannerDelete","approvalDecide","approvalBulk","migrationStep","productionSyncApply"].includes(body.action))invalidatePublic();return data});
+ if(body)return request(query,token,body).then(data=>{if(token&&!readOnlyActions.has(body.action))invalidatePrivate();if(token&&["save","reorder","galleryDelete","galleryBulkDelete","heroDelete","bannerDelete","approvalDecide","approvalBulk","migrationStep","productionSyncApply"].includes(body.action))invalidatePublic();return data});
  const key=readKey(query,token),saved=cache.get(key);if(cacheable(query,token)&&saved&&saved.expires>Date.now())return Promise.resolve(saved.data);
  const epoch=generation,flightKey=key+':'+epoch;if(inflight.has(flightKey))return inflight.get(flightKey);
  const actual=query?.public&&needsFreshPublic()?{...query,fresh:"1"}:query;

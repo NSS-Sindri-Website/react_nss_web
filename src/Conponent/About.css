@@ -76,3 +76,14 @@ strong {
 a {
   text-decoration: none;
 }
+
+
+/* Scoped page layout; preserve existing typography and colour theme. */
+.aboutDiv{width:min(100%,1000px);margin:0 auto;padding:clamp(34px,6vw,80px) clamp(18px,5vw,64px)!important;box-sizing:border-box}
+.aboutDiv .aboutHeading{width:100%;text-align:center;margin:0 0 clamp(24px,4vw,42px);padding:0!important}
+.aboutDiv .aboutHeading h1{margin:0;text-align:center;color:#24346b;line-height:1.15}
+.aboutDiv .divDec{width:100%;max-width:850px;margin:0 auto;padding:0!important;line-height:1.75;text-align:left}
+.aboutDiv .divDec p{margin:0 0 16px!important;line-height:1.7;font-size:clamp(1rem,1.3vw,1.15rem);text-align:left;overflow-wrap:break-word}
+.aboutDiv .divDec br{display:none}.aboutDiv .divDec p strong{color:#24346b}
+.nss-home .miniabu{padding:clamp(30px,5vw,65px) clamp(16px,5vw,64px)}
+.nss-home .super-inner h3{text-align:center;margin:0 0 22px}.nss-home .super-inner p{max-width:850px;margin:0 auto;line-height:1.7;text-align:left;font-size:clamp(1rem,1.3vw,1.15rem)}

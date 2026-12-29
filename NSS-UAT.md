@@ -204,3 +204,7 @@ The live Super Admin migration verified a consistent source snapshot of 983 docu
 ### Upcoming events, sponsors and approval visibility
 
 Homepage aggregates published notices and sponsor logos in the cached home response. The Sponsors collection uses the existing namespaced MySQL document store and shared Cloudinary image URLs. Sponsorship Head can submit logo/name/order changes for approval. President and Super Admin can publish directly. Approvals are read-all only for President, Super Admin, Vice President and Secretary; other roles list only records created by their own account. Returned workspace save requests can be revised using the original optimistic version, then resubmitted.
+
+### Homepage hero and gallery
+
+Hero uses the namespaced hero collection and shared Cloudinary assets; the default homepage image remains as a fallback when no slide is published. Content Manager and Technical Head changes require approval. Gallery uploads save directly with original aspect ratio. Approval list returns display names for referenced events and volunteers only after access filtering.

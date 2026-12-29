@@ -247,3 +247,5 @@
 .nss-approval-fields dt{font-weight:600;text-transform:capitalize;color:#5a687b}.nss-approval-fields dd{margin:0;min-width:0}
 .nss-approval-fields .nss-approval-fields{display:block;padding:5px}.nss-approval-fields .nss-approval-fields dd{margin-bottom:6px}
 @media(max-width:480px){.nss-approval-fields{grid-template-columns:1fr;gap:3px}.nss-approval-fields dd{padding-bottom:8px;border-bottom:1px solid #e7ebf0}}
+
+.nss-approval-context{display:flex;flex-direction:column;gap:5px;background:#edf2f7;border-radius:10px;padding:12px;margin:10px 0}.nss-approval-context small{color:#52647b}

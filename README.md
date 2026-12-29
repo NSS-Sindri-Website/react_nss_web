@@ -34,3 +34,5 @@ See [NSS-UAT.md](NSS-UAT.md) for the architecture, component and API reference, 
 ### Public content and office approvals
 
 The public home API includes upcoming-event notices and sponsors; the sponsors collection is namespaced in MySQL and shares Cloudinary URLs with other public assets. The Sponsorship Head has sponsor-specific access and follows the standard approval workflow. Approval listing and attachment access are enforced on the server, with read-all reserved for President, Super Admin, Vice President and Secretary.
+
+Hero slides are stored in the namespaced `hero` collection, included in the cached home response and production-to-UAT sync; images use existing Cloudinary storage. Hero deletion removes metadata only, never a shared asset.

@@ -290,3 +290,7 @@ Sign in as User with the permanent ID `nss-sponsorship-head`. Open Sponsors, add
 ## Updated approvals and upcoming events
 
 President, Super Admin, Vice President and Secretary can view all approvals; other roles see only their own. Request changes requires a reason. Returned record edits can be edited and resubmitted from Approvals. Upcoming Events displays published, non-archived notices dated today or later.
+
+## Home hero and gallery
+
+Super Admin and President can directly manage homepage hero slides. Content Manager and Technical Head submit create, edit, reorder or delete requests for President review. Select multiple images, choose draft or published, configure animation (fade, slide, none), auto-scroll and duration (3–30 seconds). Gallery uploads automatically save without crop or frame adjustment; the publish checkbox is on by default.
