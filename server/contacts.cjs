@@ -24,16 +24,20 @@ async function submit(v,clientKey){
   catch(e){if(e.status!==409||retry===2)throw e;}
  }
 }
-async function list(actor){active(actor);return (await db.list('contacts')).filter(x=>!x.data.deleted).map(x=>({...x.data,id:x.id,version:x.updateTime})).sort((a,b)=>String(b.createdAt||b.updatedAt).localeCompare(String(a.createdAt||a.updatedAt)));}
+async function list(actor){active(actor);return (await db.list('contacts')).filter(x=>!x.data.deleted).map(x=>({...x.data,id:x.id,version:x.data.contentVersion||x.updateTime})).sort((a,b)=>String(b.createdAt||b.updatedAt).localeCompare(String(a.createdAt||a.updatedAt)));}
+async function markRead(v,actor){
+ active(actor);invariant(typeof v.id==='string'&&/^[A-Za-z0-9_-]{1,150}$/.test(v.id),'Invalid contact ID');invariant(typeof v.read==='boolean','Invalid read status');
+ for(let attempt=0;attempt<3;attempt++){const x=await db.get('contacts',v.id);invariant(x&&!x.data.deleted,'Contact not found',404);if(Boolean(x.data.read)===v.read)return {id:x.id,read:v.read,version:x.data.contentVersion||x.updateTime};try{await db.commit([db.replace('contacts',x.id,{...x.data,contentVersion:x.data.contentVersion||x.updateTime,read:v.read,readAt:v.read?now():null},x.updateTime)]);const saved=await db.get('contacts',x.id);return {id:x.id,read:Boolean(saved.data.read),version:saved.data.contentVersion||saved.updateTime}}catch(e){if(e.status!==409||attempt===2)throw e;}}
+}
 async function prepare(action,v,actor){
  active(actor);invariant(['contactEdit','contactDelete'].includes(action),'Invalid contact action');
  if(action==='contactDelete')invariant(canDelete(actor),'Only President, Super Admin or Vice President may request deletion',403);
  invariant(typeof v.id==='string'&&/^[A-Za-z0-9_-]{1,150}$/.test(v.id),'Invalid contact ID');
  const reason=cleanText(v.reason??'',500,true),x=await db.get('contacts',v.id);
- invariant(x&&!x.data.deleted,'Contact not found',404);invariant(typeof v.version==='string'&&v.version===x.updateTime,'Contact changed; refresh and review again',409);
+ invariant(x&&!x.data.deleted,'Contact not found',404);invariant(typeof v.version==='string'&&v.version===(x.data.contentVersion||x.updateTime),'Contact changed; refresh and review again',409);
  const at=now(),data=action==='contactEdit'?normalize(v.data):null;
- const next=action==='contactDelete'?{deleted:true,source:x.data.source,createdAt:x.data.createdAt||null,updatedAt:at,deletedBy:actor.uid,deletedAt:at,reason}:{...x.data,...data,legacyNeedsReview:false,updatedAt:at,updatedBy:actor.uid};
- const payload={id:x.id,version:x.updateTime,reason,...(data?{data}:{})};
+ const next=action==='contactDelete'?{deleted:true,source:x.data.source,createdAt:x.data.createdAt||null,updatedAt:at,deletedBy:actor.uid,deletedAt:at,reason}:{...x.data,...data,legacyNeedsReview:false,contentVersion:crypto.randomUUID(),updatedAt:at,updatedBy:actor.uid};
+ const payload={id:x.id,version:x.data.contentVersion||x.updateTime,reason,...(data?{data}:{})};
  const entry={action:action==='contactEdit'?'contact_edit':'contact_delete',target:'contacts',targetId:x.id,uid:actor.uid,name:actor.name,at,reason};
  return {payload,description:(action==='contactEdit'?'Edit contact: ':'Delete contact: ')+reason,writes:[db.replace('contacts',x.id,next,x.updateTime),...(actor.roles.includes('super_admin')?[]:[db.create('audit',crypto.randomUUID(),entry)])]};
 }
@@ -55,4 +59,4 @@ async function importLegacy(actor,cursor=null,provided){
  if(!actor.roles.includes('super_admin'))await db.commit([db.create('audit',crypto.randomUUID(),{action:'contact_import',target:'contacts',targetId:String(imported)+' imported',uid:actor.uid,name:actor.name,at:now(),imported,existing,skipped})]);
  return {imported,existing,skipped,reviewRequired,nextCursor:remaining.length>records.length?records.at(-1)[0]:null};
 }
-module.exports={normalize,submit,list,prepare,canDelete,legacyDate,importLegacy};
+module.exports={normalize,submit,list,markRead,prepare,canDelete,legacyDate,importLegacy};
