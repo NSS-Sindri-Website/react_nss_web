@@ -197,3 +197,30 @@
  .nss-admin .nss-profile{text-align:left}
  .nss-admin .nss-stat strong{font-size:18px}
 }
+
+/* Role-aware user manual */
+.nss-manual{display:grid;gap:14px;min-width:0}
+.nss-manual .nss-editor{margin:0}
+.nss-manual-role{border:1px solid var(--line);border-radius:12px;background:#fff;padding:22px;min-width:0}
+.nss-manual-current{border:2px solid #345481;box-shadow:0 5px 20px #243e6712}
+.nss-manual-role-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.nss-manual-role-head>div{min-width:0;flex:1 1 240px}
+.nss-manual-role-head h2{margin:7px 0 4px}
+.nss-manual-role-head p{margin:0}
+.nss-manual-tag,.nss-manual-id{display:inline-block;font-size:12px;font-weight:700;padding:5px 9px;border-radius:6px;background:#e8edf9;color:#26377c;max-width:100%;overflow-wrap:anywhere}
+.nss-manual-steps{padding-left:22px;margin:10px 0 20px;display:grid;gap:9px}
+.nss-manual-steps li{padding-left:4px;line-height:1.6}
+.nss-manual-components{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.nss-manual-components article{padding:14px;min-width:0;border:1px solid var(--line);border-radius:9px;display:flex;flex-direction:column;gap:8px}
+.nss-manual-components article p{margin:0;flex:1;color:var(--muted)}
+.nss-manual-item-head{display:flex;align-items:flex-start;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.nss-manual-policy{display:inline-block;background:#edf3f8;color:#38516d;font-size:11px;font-weight:650;padding:4px 7px;border-radius:6px;line-height:1.3}
+.nss-manual-policy.requires{background:#fff0d8;color:#89540b}
+.nss-manual-flow-list{list-style:none;padding:0;display:grid;gap:10px}
+.nss-manual-flow-list li{border-left:3px solid #345481;background:#f5f7fa;padding:12px 14px;border-radius:5px}
+.nss-manual-flow-list p,.nss-manual-warning p{margin:5px 0 0}
+.nss-manual-warning{padding:13px;background:#fff5e7;border:1px solid #eedbc1;border-radius:8px;margin:16px 0}
+.nss-manual-other details{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:10px}
+.nss-manual-other summary{cursor:pointer;min-height:44px;display:list-item;font-weight:700;color:var(--navy);padding:10px 3px}
+.nss-manual-other .nss-manual-role{padding:12px;border:0}
+@media screen and (max-width:780px){.nss-manual-role{padding:14px}.nss-manual-components{grid-template-columns:minmax(0,1fr)}.nss-manual-role-head{flex-direction:column}.nss-manual-role-head>div{flex-basis:auto}.nss-manual-components .nss-button{width:100%;min-height:44px}.nss-manual-other .nss-manual-role{padding:4px}}
