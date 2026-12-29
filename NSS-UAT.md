@@ -190,3 +190,7 @@ The live Super Admin migration verified a consistent source snapshot of 983 docu
 - Storage: Technical Head, Vice President, President and Super Admin; database breakdown plus Cloudinary quota (account API if available; estimated quota clearly marked). Warning at 75%. Only UAT compares both data environments.
 - Audit: Super Admin operations do not create NSS audit records, including deletion; only Super Admin can delete existing audit records. Existing historical records are retained unless explicitly deleted. Approval identities and required business metadata remain intact.
 - Backup automation is intentionally deferred.
+
+### UAT December 29 follow-up
+- Public published notices appear on the homepage. Uploads show network progress, server processing and per-file errors. Gallery upload audit records expire after 30 days; cleanup is triggered by authenticated workspace activity, throttled hourly. Gallery reorder/edit/delete do not create new audit records.
+- Legacy contact imports require Super Admin in UAT. If RTDB access is denied, export only the contactus node and import the JSON in Contacts. Stable legacy IDs prevent duplicates; new website enquiries continue using the configured MySQL backend.

@@ -4,6 +4,7 @@ const roleAuth=require('../server/role-auth.cjs');
 const contacts=require('../server/contacts.cjs');
 const {act,actorFromToken,listPrivate,publicContent}=require('../server/nss-api.cjs');
 const {DomainError,invariant}=require('../server/nss-domain.cjs');
+const retention=require('../server/audit-retention.cjs');
 const sqlMigration=require('../server/mysql-migration.cjs');
 const migrating=()=>process.env.VERCEL_ENV==='preview'&&(process.env.NSS_DATA_NAMESPACE||'uat')==='uat'&&process.env.NSS_MYSQL_MIGRATION_ALLOWED==='true'&&process.env.NSS_DATA_BACKEND!=='mysql';
 module.exports=async(req,res)=>{
@@ -16,7 +17,7 @@ module.exports=async(req,res)=>{
    if(q.verify){invariant(typeof q.verify==='string'&&/^NSS-BITS-\d{4}-\d{5,6}$/.test(q.verify),'Invalid certificate ID');const x=await db.get('certificates',q.verify);return res.status(200).json({data:x?.data?.status==='approved'?x.data:null});}
    if(q.config){return res.status(200).json({data:{apiKey:process.env.NSS_FIREBASE_WEB_API_KEY||'',authDomain:'nss-bit-sindri.firebaseapp.com',projectId:'nss-bit-sindri'}});}
    const a=await actorFromToken((req.headers.authorization||'').replace(/^Bearer /,''));
-   if(q.me){if(q.portal)invariant(roleAuth.portalAllowed(a.baseRoles||a.roles,q.portal),'Use the correct NSS sign-in portal',403);return res.status(200).json({data:{uid:a.uid,name:a.name,email:a.email,roles:a.roles,baseRoles:a.baseRoles||a.roles,delegatedUntil:a.delegatedUntil||null,authType:a.authType||'firebase',temporary:a.temporary===true,expiresAt:a.expiresAt||null,uat:process.env.VERCEL_ENV==='preview'&&db.config().namespace==='uat',mysqlMigration:migrating()&&a.roles.includes('super_admin')}});}
+   if(q.me){await retention.prune().catch(()=>{});if(q.portal)invariant(roleAuth.portalAllowed(a.baseRoles||a.roles,q.portal),'Use the correct NSS sign-in portal',403);return res.status(200).json({data:{uid:a.uid,name:a.name,email:a.email,roles:a.roles,baseRoles:a.baseRoles||a.roles,delegatedUntil:a.delegatedUntil||null,authType:a.authType||'firebase',temporary:a.temporary===true,expiresAt:a.expiresAt||null,uat:process.env.VERCEL_ENV==='preview'&&db.config().namespace==='uat',mysqlMigration:migrating()&&a.roles.includes('super_admin')}});}
    return res.status(200).json({data:await listPrivate(q.collection,a)});
   }
   invariant(req.method==='POST','Method not allowed',405);
@@ -33,6 +34,7 @@ module.exports=async(req,res)=>{
   const token=(req.headers.authorization||'').replace(/^Bearer /,'');
   if(body.action==='roleLogout')return res.status(200).json({data:await roleAuth.logout(token)});
   const a=await actorFromToken(token);
+  await retention.prune().catch(()=>{});
   if(migrating()&&body.action==='mysqlMigrationBegin')return res.status(200).json({data:await sqlMigration.begin(a)});
   if(migrating()&&body.action==='mysqlMigrationCopy')return res.status(200).json({data:await sqlMigration.copy(a,body.collection,body.readTime)});
   if(migrating()&&body.action==='mysqlMigrationFinalize')return res.status(200).json({data:await sqlMigration.finalize(a,body.readTime)});

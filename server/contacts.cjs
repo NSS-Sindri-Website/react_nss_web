@@ -40,10 +40,10 @@ async function prepare(action,v,actor){
 const pushChars='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
 function legacyDate(key){if(typeof key!=='string'||key.length!==20)return null;let n=0;for(const c of key.slice(0,8)){const i=pushChars.indexOf(c);if(i<0)return null;n=n*64+i;}return n>=Date.UTC(2010,0,1)&&n<=Date.now()+86400000?new Date(n).toISOString():null;}
 function legacyRecord(record){if(!record||typeof record!=='object'||Array.isArray(record))return null;const keys=['name','number','email','message'];if(!keys.some(k=>typeof record[k]==='string'))return null;const data=Object.fromEntries(keys.map(k=>[k,typeof record[k]==='string'?record[k]:'']));if(Object.values(data).some(v=>v.length>10000))return null;try{return {...normalize(data),legacyNeedsReview:false}}catch{return {...data,legacyNeedsReview:true}}}
-async function importLegacy(actor,cursor=null){
+async function importLegacy(actor,cursor=null,provided){
  active(actor);invariant(actor.roles.includes('super_admin'),'Only Super Admin can import legacy contacts',403);
  invariant(db.config().namespace==='uat','Legacy import is restricted to UAT',403);
- const source=await db.readLegacyContacts(),all=Object.entries(source||{}).sort(([a],[b])=>a.localeCompare(b));invariant(all.length<=5000,'Legacy contacts exceed safe import limit',413);
+ const source=provided===undefined?await db.readLegacyContacts():provided;invariant(source===null||(typeof source==="object"&&!Array.isArray(source)),"Expected the exported contactus JSON object");invariant(provided===undefined||Buffer.byteLength(JSON.stringify(provided))<=1000000,"Contact export exceeds 1 MB");if(provided!==undefined)invariant(Object.keys(source||{}).length===0||Object.values(source).some(r=>legacyRecord(r)), "Export the contactus node, not the entire database");const all=Object.entries(source||{}).sort(([a],[b])=>a.localeCompare(b));invariant(all.length<=5000,'Legacy contacts exceed safe import limit',413);
  invariant(cursor===null||(typeof cursor==='string'&&cursor.length<=150),'Invalid import cursor');
  const remaining=all.filter(([key])=>cursor===null||key.localeCompare(cursor)>0),records=remaining.slice(0,100);
  let imported=0,existing=0,skipped=0,reviewRequired=0;const at=now();
