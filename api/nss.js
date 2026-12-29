@@ -16,7 +16,7 @@ module.exports=async(req,res)=>{
    if(q.verify){invariant(typeof q.verify==='string'&&/^NSS-BITS-\d{4}-\d{5,6}$/.test(q.verify),'Invalid certificate ID');const x=await db.get('certificates',q.verify);return res.status(200).json({data:x?.data?.status==='approved'?x.data:null});}
    if(q.config){return res.status(200).json({data:{apiKey:process.env.NSS_FIREBASE_WEB_API_KEY||'',authDomain:'nss-bit-sindri.firebaseapp.com',projectId:'nss-bit-sindri'}});}
    const a=await actorFromToken((req.headers.authorization||'').replace(/^Bearer /,''));
-   if(q.me){if(q.portal)invariant(roleAuth.portalAllowed(a.roles,q.portal),'Use the correct NSS sign-in portal',403);return res.status(200).json({data:{uid:a.uid,name:a.name,email:a.email,roles:a.roles,authType:a.authType||'firebase',temporary:a.temporary===true,expiresAt:a.expiresAt||null,uat:process.env.VERCEL_ENV==='preview'&&db.config().namespace==='uat',mysqlMigration:migrating()&&a.roles.includes('super_admin')}});}
+   if(q.me){if(q.portal)invariant(roleAuth.portalAllowed(a.baseRoles||a.roles,q.portal),'Use the correct NSS sign-in portal',403);return res.status(200).json({data:{uid:a.uid,name:a.name,email:a.email,roles:a.roles,baseRoles:a.baseRoles||a.roles,delegatedUntil:a.delegatedUntil||null,authType:a.authType||'firebase',temporary:a.temporary===true,expiresAt:a.expiresAt||null,uat:process.env.VERCEL_ENV==='preview'&&db.config().namespace==='uat',mysqlMigration:migrating()&&a.roles.includes('super_admin')}});}
    return res.status(200).json({data:await listPrivate(q.collection,a)});
   }
   invariant(req.method==='POST','Method not allowed',405);

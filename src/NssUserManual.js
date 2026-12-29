@@ -6,7 +6,7 @@ function RoleGuide({guide,role,allowed,highlight,onNavigate,temporary=false,uat=
  const visible=components.filter(([,permission])=>allowed(identity,permission));
  return <section className={'nss-manual-role'+(highlight?' nss-manual-current':'')}>
   <div className="nss-manual-role-head"><div>{highlight&&<span className="nss-manual-tag">YOUR ROLE</span>}<h2>{guide.name}</h2><p>{guide.summary}</p></div><span className="nss-manual-id">{temporary?'Temporary user ID':guide.id}</span></div>
-  <p className="nss-help">Sign-in: /nss-{guide.portal==='admin'?'admin':'user'}</p>
+  <p className="nss-help">Sign-in: /nss-login ({guide.portal==='admin'?'Admin':'User'} tab)</p>
   <h3>Daily workflow</h3><ol className="nss-manual-steps">{guide.steps.map(step=><li key={step}>{step}</li>)}</ol>
   <h3>Components and approval requirements</h3><div className="nss-manual-components">{visible.map(([label,permission,description,mode])=><article key={label}><div className="nss-manual-item-head"><strong>{label}</strong><span className={'nss-manual-policy '+(mode==='dual'||(mode==='change'&&!leader)?'requires':'')}>{label==='Gallery'&&role==='content_manager'?'Direct gallery CRUD':approvalLabel(mode,leader,financeWrite)}</span></div><p>{description}</p>{highlight&&onNavigate&&(label!=='Storage usage'||uat)&&<button type="button" className="nss-button secondary" onClick={()=>onNavigate(label)}>Open {label}</button>}</article>)}{allowed(identity,'exportRequest')&&<article><div className="nss-manual-item-head"><strong>Member export</strong><span className="nss-manual-policy requires">Requires President approval</span></div><p>Request an approved batch-wise register in Volunteers; download it from Approvals within 24 hours.</p></article>}</div>
  </section>

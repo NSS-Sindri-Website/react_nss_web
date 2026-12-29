@@ -13,7 +13,7 @@ const PERMISSIONS = Object.freeze({
   officeRead: ['technical_head','super_admin','president','vice_president'],
   passwordReset: ['super_admin','president'],
   banners: ['technical_head','vice_president','super_admin','president','event_manager'],
-  storageRead: ['super_admin','technical_head'],
+  storageRead: ['super_admin','technical_head','president','vice_president'],
   approvalReadAll: ['super_admin','president','vice_president','technical_head'],
 });
 

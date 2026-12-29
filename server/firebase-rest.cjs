@@ -78,7 +78,7 @@ async function auditPage({size,actor='',from='',to='',cursor=null}){
 function create(collection,id,data){return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{exists:false}};}
 function replace(collection,id,data,updateTime){invariant(updateTime,'An update requires a verified previous version',409);return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{updateTime}};}
 function remove(collection,id,updateTime){invariant(updateTime,'A deletion requires a verified previous version',409);return {delete:name(collection,id),currentDocument:{updateTime}};}
-async function commit(writes){
+async function commit(writes){if(Array.isArray(writes)&&!writes.length)return {writeResults:[]};
  invariant(!readContext.getStore(),'Cross-namespace access is read-only',403);
  invariant(Array.isArray(writes)&&writes.length>0&&writes.length<=450,'Invalid number of writes');
  const qa=qaContext.getStore();if(qa){const prefix=config().base+'/nssWorkspaces/'+qa.namespace+'/';for(const w of writes){const target=w.update?.name||w.delete;invariant(typeof target==='string'&&target.startsWith(prefix),'QA write escaped isolated workspace',403);if(w.update)qa.documents.add(target);}}

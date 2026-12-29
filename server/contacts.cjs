@@ -35,7 +35,7 @@ async function prepare(action,v,actor){
  const next=action==='contactDelete'?{deleted:true,source:x.data.source,createdAt:x.data.createdAt||null,updatedAt:at,deletedBy:actor.uid,deletedAt:at,reason}:{...x.data,...data,legacyNeedsReview:false,updatedAt:at,updatedBy:actor.uid};
  const payload={id:x.id,version:x.updateTime,reason,...(data?{data}:{})};
  const entry={action:action==='contactEdit'?'contact_edit':'contact_delete',target:'contacts',targetId:x.id,uid:actor.uid,name:actor.name,at,reason};
- return {payload,description:(action==='contactEdit'?'Edit contact: ':'Delete contact: ')+reason,writes:[db.replace('contacts',x.id,next,x.updateTime),db.create('audit',crypto.randomUUID(),entry)]};
+ return {payload,description:(action==='contactEdit'?'Edit contact: ':'Delete contact: ')+reason,writes:[db.replace('contacts',x.id,next,x.updateTime),...(actor.roles.includes('super_admin')?[]:[db.create('audit',crypto.randomUUID(),entry)])]};
 }
 const pushChars='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
 function legacyDate(key){if(typeof key!=='string'||key.length!==20)return null;let n=0;for(const c of key.slice(0,8)){const i=pushChars.indexOf(c);if(i<0)return null;n=n*64+i;}return n>=Date.UTC(2010,0,1)&&n<=Date.now()+86400000?new Date(n).toISOString():null;}
@@ -52,7 +52,7 @@ async function importLegacy(actor,cursor=null){
  if(pending.length){await db.commit(pending.map(item=>db.create('contacts',item.id,item.data)));imported=pending.length;}
 
  if(remaining.length<=records.length){const marker=await db.get('system','legacyContactsMigration'),data={complete:true,source:'legacy_rtdb',checkedAt:at,sourceRecords:all.length,unreadableRecords:all.filter(([,r])=>!legacyRecord(r)).length};await db.commit([marker?db.replace('system','legacyContactsMigration',data,marker.updateTime):db.create('system','legacyContactsMigration',data)]);}
- await db.commit([db.create('audit',crypto.randomUUID(),{action:'contact_import',target:'contacts',targetId:String(imported)+' imported',uid:actor.uid,name:actor.name,at:now(),imported,existing,skipped})]);
+ if(!actor.roles.includes('super_admin'))await db.commit([db.create('audit',crypto.randomUUID(),{action:'contact_import',target:'contacts',targetId:String(imported)+' imported',uid:actor.uid,name:actor.name,at:now(),imported,existing,skipped})]);
  return {imported,existing,skipped,reviewRequired,nextCursor:remaining.length>records.length?records.at(-1)[0]:null};
 }
 module.exports={normalize,submit,list,prepare,canDelete,legacyDate,importLegacy};

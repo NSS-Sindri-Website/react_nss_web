@@ -55,7 +55,7 @@ Legacy public routes remain as fallback where appropriate. Old event/member data
 
 ## 3. Access and permissions
 
-All sign-ins use a role ID created by leadership except the verified Super Admin email account. The President uses `/nss-admin`; other office roles use `/nss-user`. The old `/admin` redirects. No admin/verify link should appear in public navigation. Server permissions, not UI hiding, enforce access.
+All sign-ins use a role ID created by leadership except the verified Super Admin email account. All roles use `/nss-login`: Admin tab for President and Super Admin, User tab for other roles. Legacy URLs redirect. No admin/verify link should appear in public navigation. Server permissions, not UI hiding, enforce access.
 
 | Role | Read/write scope | Approval and restrictions |
 |---|---|---|
@@ -124,7 +124,7 @@ GET collection permissions are checked in listPrivate. Large lists are bounded; 
 
 ## 6. Business workflows and formulas
 
-Normal office roles: submit -> pending President -> pending Super Admin -> approved. Approvers must be distinct from each other and the applicant. Rejection requires comments. Authorized routine President/Super Admin edits act directly. Budgets, bills, certificates, private member exports always require dual approval. Contact corrections by ordinary roles require both; Vice President may additionally request deletion. President/Super Admin can directly correct/delete a contact with reason. No other role may delete contacts. Direct and approved contact actions retain reason in audit. The legacy source is not deleted by the contact inbox. Approved bills are posted once only after actual payment. Record payment mode/date/reference separately. Rejected request correction UI remains an open improvement; do not create duplicate certificates/bills.
+Normal office roles: submit -> pending President -> approved, or pending Super Admin when forwarded. Approvers must be distinct from each other and the applicant. Rejection requires comments. Authorized routine President/Super Admin edits act directly. Budgets, bills, certificates and private member exports require approval; the President may forward to Super Admin for additional review. Contact corrections by ordinary roles require approval; Vice President may additionally request deletion. President/Super Admin can directly correct/delete a contact with reason. No other role may delete contacts. Direct and approved contact actions retain reason in audit. The legacy source is not deleted by the contact inbox. Approved bills are posted once only after actual payment. Record payment mode/date/reference separately. Rejected request correction UI remains an open improvement; do not create duplicate certificates/bills.
 
 Term: April 1 to March 31. INR amounts stored as whole paise. Opening balance includes posted historical transactions; closing = opening + receipts - paid expenses. Budget vs actual by event/category; outstanding approved/unpaid bills remain separate. Income transaction ID/snapshot optional; bill receipt required. Reports automatic; native PDF and CSV export.
 
@@ -179,3 +179,14 @@ The cPanel gateway is an HTTPS server-to-server bridge, with HMAC-authenticated 
 ### Verified UAT migration record — 29 December 2026 (IST)
 
 The live Super Admin migration verified a consistent source snapshot of 983 documents across 10 collections: assets 364, attendance 29, audit 10, events 52, gallery 64, legacyMemberReview 149, roleCredentials 2 (sessions reset), system 5, users 3, and volunteers 305. Source Firestore and Cloudinary originals remain unchanged. The required-collection marker guard prevents an incomplete MySQL destination from serving UAT requests. The production database is not initialized by this migration.
+
+
+## Consolidated workspace enhancements
+- Login: /nss-login, Admin and User tabs; old URLs redirect without changing role authorization.
+- Gallery: multi-upload as drafts, adjustment controls, bulk selection/deletion by Content Manager, President or Super Admin. Original shared Cloudinary files are not destroyed by record deletion.
+- Events: seven distinct photographs maximum, crop/fit/zoom adjustment, public detail dialog with content and photographs. Legacy single photographs remain supported.
+- Media: public images and banner media maximum 2.6 MB; private receipts, PDFs and banner attachments maximum 1 MB. Upload validation is enforced server-side. New Cloudinary originals are content-addressed by SHA-256 and access/resource class across both environments; existing originals remain referenced, not duplicated during sync.
+- President delegation: active permanent Vice President role account may be granted President permissions for 1–7 days or revoked immediately. The server checks expiration on every authenticated request. Delegated access cannot extend itself or transfer the President or Technical Head account.
+- Storage: Technical Head, Vice President, President and Super Admin; database breakdown plus Cloudinary quota (account API if available; estimated quota clearly marked). Warning at 75%. Only UAT compares both data environments.
+- Audit: Super Admin operations do not create NSS audit records, including deletion; only Super Admin can delete existing audit records. Existing historical records are retained unless explicitly deleted. Approval identities and required business metadata remain intact.
+- Backup automation is intentionally deferred.

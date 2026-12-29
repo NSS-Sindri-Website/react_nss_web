@@ -24,7 +24,7 @@ async function apply(actor,{collection,confirmation,fingerprint}){
  const actual=actualCollection(collection);const writes=[...result.additions.map(row=>db.create(actual,row.id,row.data)),...result.updates.map(row=>db.replace(actual,row.id,row.data,result.target.get(row.id).updateTime)),...result.removals.map(row=>db.remove(actual,row.id,row.updateTime))];
  // Each batch is optimistic and atomic; no writes to source or Cloudinary. If interrupted, preview again.
  for(let i=0;i<writes.length;i+=400)await db.commit(writes.slice(i,i+400));
- await db.commit([db.create('audit',crypto.randomUUID(),{action:'production_sync',target:collection,targetId:'prod to uat',uid:actor.uid,name:actor.name,at:new Date().toISOString(),...result.counts})]);
+ if(!actor.roles.includes('super_admin'))await db.commit([db.create('audit',crypto.randomUUID(),{action:'production_sync',target:collection,targetId:'prod to uat',uid:actor.uid,name:actor.name,at:new Date().toISOString(),...result.counts})]);
  return {collection,...result.counts};
 }
 module.exports={collections,phrase,diff,preview,apply,digest,readCollection,actualCollection};

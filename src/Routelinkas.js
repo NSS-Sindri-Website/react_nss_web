@@ -35,9 +35,9 @@ const E26=lazy(()=>import("./Conponent/E26"));
 function SiteRoutes() {
   const location=useLocation();
   useEffect(()=>{window.scrollTo({top:0,behavior:"auto"})},[location.pathname]);
-  if(location.pathname==='/admin')return <Navigate to="/nss-admin" replace/>;
-  if(location.pathname==='/nss-admin'||location.pathname.startsWith('/nss-admin/'))return <NssAdmin key="admin" portal="admin"/>
-  if(location.pathname==='/nss-user'||location.pathname.startsWith('/nss-user/'))return <NssAdmin key="user" portal="user"/>;
+  if(location.pathname==='/admin'||location.pathname.startsWith('/nss-admin'))return <Navigate to="/nss-login?tab=admin" replace/>;
+  if(location.pathname.startsWith('/nss-user'))return <Navigate to="/nss-login?tab=user" replace/>;
+  if(location.pathname==='/nss-login')return <NssAdmin/>;
   return (
     <div>
         <Navbar />

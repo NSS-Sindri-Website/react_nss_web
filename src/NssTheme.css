@@ -10,3 +10,5 @@
 @media(max-width:700px){.nss-site-nav{padding:10px 15px}.nss-site-brand img{width:32px;height:32px}.nss-site-brand{font-size:14px}.nss-hero{grid-template-columns:1fr}.nss-hero-copy{padding:42px 22px}.nss-hero>img{min-height:0;height:250px}.nss-home .nss-public{padding:32px 16px}.nss-popup article>section{padding:20px}.nss-popup article>img,.nss-popup article>video{max-height:46vh}}
 @media(prefers-reduced-motion:reduce){.nss-popup[open],.nss-home .nss-public-card{animation:none!important;transition:none!important}.nss-home .nss-public-card:hover{transform:none}}
 @media(max-width:480px){.nss-site-nav{gap:9px;padding:10px 12px}.nss-site-brand{white-space:normal;gap:6px;min-width:0}.nss-site-brand img{width:29px;height:29px;flex:none}.nss-site-brand small{font-size:10px}.nss-site-toggle{flex:none}.nss-home .nss-public-grid{gap:12px}.nss-home .nss-public{padding:30px 14px}.nss-hero h1{font-size:clamp(40px,12vw,62px)}.nss-hero-actions a{min-height:44px}.nss-home .nss-hero-copy{gap:14px}}
+
+.nss-popup[open]{position:fixed;inset:0;margin:auto;max-width:calc(100vw - 32px)}
