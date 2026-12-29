@@ -197,6 +197,7 @@ test('editing browser requests uncached public data after a successful synthetic
   const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/nssClient.js'),'utf8');
   const {api:client}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
   await client({public:'volunteers'});assert.ok(!requests.at(-1).url.includes('fresh='));
+  await client(null,'synthetic-fixture-token',{action:'report',term:'2026-2027'});await client({public:'volunteers'});assert.ok(!requests.at(-1).url.includes('fresh='));
   await client(null,'synthetic-fixture-token',{action:'save',collection:'volunteers',data:{name:'Synthetic Fixture'}});
   await client({public:'volunteers'});assert.match(requests.at(-1).url,/fresh=1/);
   await client({public:'volunteers',view:'leaders'});assert.match(requests.at(-1).url,/fresh=1/);

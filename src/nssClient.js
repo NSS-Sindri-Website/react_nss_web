@@ -2,7 +2,7 @@ const inflight=new Map();
 const freshnessKey="nss-public-refresh-until";
 function needsFreshPublic(){try{return Number(localStorage.getItem(freshnessKey)||0)>Date.now()}catch{return false}}
 function invalidatePublic(){try{localStorage.setItem(freshnessKey,String(Date.now()+120000))}catch{}}
-export function api(query,token,body){if(body)return request(query,token,body).then(data=>{if(token&&body.action!=="roleLogout")invalidatePublic();return data});if(query?.public&&needsFreshPublic())query={...query,fresh:"1"};const key=JSON.stringify([query,token||'']);if(inflight.has(key))return inflight.get(key);const promise=request(query,token,body).finally(()=>inflight.delete(key));inflight.set(key,promise);return promise;}
+export function api(query,token,body){if(body)return request(query,token,body).then(data=>{if(token&&["save","reorder","approvalDecide","approvalBulk","migrationStep"].includes(body.action))invalidatePublic();return data});if(query?.public&&needsFreshPublic())query={...query,fresh:"1"};const key=JSON.stringify([query,token||'']);if(inflight.has(key))return inflight.get(key);const promise=request(query,token,body).finally(()=>inflight.delete(key));inflight.set(key,promise);return promise;}
 async function request(query,token,body){
  const r=await fetch('/api/nss'+(query?'?'+new URLSearchParams(query):''),{method:body?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
  let x;try{x=await r.json();}catch{throw new Error('NSS service is unavailable');}if(!r.ok)throw new Error(x.error||'Request failed');return x.data;

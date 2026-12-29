@@ -129,6 +129,7 @@ async function updateService(action,v,actor){
  return {success:true};
 }
 async function act(action,v,actor){
+ if(action==='runIsolatedQa'){requirePermission(actor,'users');return require('./integration-qa.cjs').run(act,publicContent);} 
  if(action==='attendanceForEvent'){requirePermission(actor,'volunteers');const event=await required('events',v.eventId);return matching('attendance','eventId',event.id);}
  if(action==='volunteerServiceReport'){
   requirePermission(actor,'volunteers');const member=await required('volunteers',v.volunteerId);

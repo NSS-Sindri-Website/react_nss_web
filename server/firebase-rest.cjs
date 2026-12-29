@@ -1,13 +1,15 @@
 'use strict';
 // Server-side only. No service credentials are sent to browser code.
 const crypto=require('node:crypto');
+const {AsyncLocalStorage}=require('node:async_hooks');
+const qaContext=new AsyncLocalStorage();
 const {DomainError,invariant}=require('./nss-domain.cjs');
 let cachedToken=null;const pendingTokens=new Map();
 function config(){
   invariant(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'Firebase service account not configured',503);
   let sa;try{sa=JSON.parse(Buffer.from(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'base64').toString('utf8'));}catch{throw new DomainError('Invalid Firebase configuration',503);}
   invariant(sa.project_id==='nss-bit-sindri'&&sa.client_email&&sa.private_key,'Unexpected Firebase service account project',503);
-  const namespace=process.env.NSS_DATA_NAMESPACE||'uat';
+  const namespace=qaContext.getStore()?.namespace||process.env.NSS_DATA_NAMESPACE||'uat';
   invariant(/^[a-z][a-z0-9_-]{0,32}$/.test(namespace),'Invalid data namespace',503);
   return {sa,namespace,base:`projects/${sa.project_id}/databases/(default)/documents`};
 }
@@ -52,7 +54,19 @@ async function whereEqual(collection,field,equals,max=3000){
 }
 function create(collection,id,data){return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{exists:false}};}
 function replace(collection,id,data,updateTime){invariant(updateTime,'An update requires a verified previous version',409);return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{updateTime}};}
-async function commit(writes){invariant(Array.isArray(writes)&&writes.length>0&&writes.length<=450,'Invalid number of writes');return request('POST',config().base+':commit',{writes});}
+async function commit(writes){
+ invariant(Array.isArray(writes)&&writes.length>0&&writes.length<=450,'Invalid number of writes');
+ const qa=qaContext.getStore();if(qa){const prefix=config().base+'/nssWorkspaces/'+qa.namespace+'/';for(const w of writes){const target=w.update?.name||w.delete;invariant(typeof target==='string'&&target.startsWith(prefix),'QA write escaped isolated workspace',403);if(w.update)qa.documents.add(target);}}
+ return request('POST',config().base+':commit',{writes});
+}
+async function withQaWorkspace(fn){
+ invariant(!qaContext.getStore()&&config().namespace==='uat'&&process.env.VERCEL_ENV==='preview','Integration QA is restricted to the UAT preview',403);
+ const scope={namespace:'qa-'+crypto.randomBytes(10).toString('hex'),documents:new Set()};
+ return qaContext.run(scope,async()=>{let result,error;try{result=await fn();}catch(e){error=e;}
+ const documents=[...scope.documents];
+ try{if(documents.length)await commit(documents.map(deletePath=>({delete:deletePath})));const collections=[...new Set(documents.map(p=>p.split('/').at(-2)))];const remaining=await Promise.all(collections.map(c=>list(c)));invariant(remaining.every(r=>r.length===0),'Isolated QA cleanup verification failed',500);}catch(e){throw new DomainError('Isolated QA cleanup failed: '+scope.namespace,500);}
+ if(error)throw error;return {...result,cleaned:documents.length,workspace:scope.namespace};});
+}
 async function verifyIdToken(token){
  invariant(typeof token==='string'&&token.length>0&&token.length<12000,'Invalid login token',401);
  const key=process.env.NSS_FIREBASE_WEB_API_KEY;invariant(key,'Firebase web API key not configured',503);
@@ -61,4 +75,4 @@ async function verifyIdToken(token){
  const body=await response.json(),u=body.users?.[0];invariant(u&&u.localId&&u.emailVerified===true&&!u.disabled,'A verified active email is required',403);
  return {uid:u.localId,email:u.email,name:u.displayName||u.email};
 }
-module.exports={config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,commit,verifyIdToken};
+module.exports={config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,commit,verifyIdToken,withQaWorkspace};
