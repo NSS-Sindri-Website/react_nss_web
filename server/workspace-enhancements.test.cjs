@@ -234,3 +234,39 @@ test('synthetic bill, budget, dual approval, payment, report and restricted expo
   const snapshot=await api.act('exportDownload',{id:exp.id},alumni);assert.equal(snapshot.records.length,1);assert.equal(snapshot.records[0].rollNumber,'QA-001');
  }finally{m.data.clear();m.restore()}
 });
+
+test('phone number stays private, validates optional formats, and persists in approved edits',async()=>{
+ const m=memory();try{
+ const created=await api.act('save',{collection:'volunteers',data:{name:'Synthetic',batch:2024,phoneNumber:'+91 00000 00000',published:true}},admin);
+ let stored=await db.get('volunteers',created.id);assert.equal(stored.data.phoneNumber,'+91 00000 00000');
+ assert.equal(d.publicVolunteer(stored.data).phoneNumber,undefined);
+ await assert.rejects(api.act('save',{collection:'volunteers',id:stored.id,version:stored.updateTime,data:{...stored.data,phoneNumber:'not a number'}},admin),/valid phone number/);
+ const req=await api.act('save',{collection:'volunteers',id:stored.id,version:stored.updateTime,data:{...stored.data,phoneNumber:'0000000000'}},alumni);
+ assert.equal(req.pendingApproval,true);assert.equal((await db.get('volunteers',stored.id)).data.phoneNumber,'+91 00000 00000');
+ await api.act('approvalDecide',{id:req.id,decision:'approve'},president);await api.act('approvalDecide',{id:req.id,decision:'approve'},admin);
+ assert.equal((await db.get('volunteers',stored.id)).data.phoneNumber,'0000000000');
+ }finally{m.restore()}
+});
+test('reorder returns changed versions for repeat edits and only writes changed records, all four lists',async()=>{
+ const m=memory();try{
+ for(const c of ['gallery','events','volunteers']){
+  for(let i=0;i<3;i++)m.seed(c,c+i,{name:'QA '+i,title:'QA '+i,batch:2024,postBearer:i!==2,postBearerOrder:i,order:i,published:true});
+  const first=await api.listPrivate(c,admin),versions=Object.fromEntries(first.map(r=>[r.id,r.version])),ids=[c+1,c+0,c+2];
+  const r=await api.act('reorder',{collection:c,ids,versions},admin);
+  assert.deepEqual(r.updates.map(x=>x.id),ids.slice(0,2));
+  const next={...versions,...Object.fromEntries(r.updates.map(x=>[x.id,x.version]))};
+  const second=await api.act('reorder',{collection:c,ids:[c+0,c+1,c+2],versions:next},admin);
+  assert.equal(second.updates.length,2);
+  await assert.rejects(api.act('reorder',{collection:c,ids,versions},admin),/Order changed/);
+ }
+ const members=await api.listPrivate('volunteers',admin),leaders=members.filter(r=>r.postBearer),versions=Object.fromEntries(leaders.map(r=>[r.id,r.version]));
+ const r=await api.act('reorder',{collection:'volunteers',field:'postBearerOrder',ids:['volunteers1','volunteers0'],versions},admin);
+ assert.equal(r.updates.length,2);assert.equal((await db.get('volunteers','volunteers0')).data.order,0);assert.equal((await db.get('volunteers','volunteers0')).data.postBearerOrder,1);
+ const current=Object.fromEntries(r.updates.map(x=>[x.id,x.version]));
+ const pending=await api.act('reorder',{collection:'volunteers',field:'postBearerOrder',ids:['volunteers0','volunteers1'],versions:current},vp);
+ assert.equal(pending.pendingApproval,true);assert.equal((await db.get('volunteers','volunteers0')).data.postBearerOrder,1);
+ await api.act('approvalDecide',{id:pending.id,decision:'approve'},president);await api.act('approvalDecide',{id:pending.id,decision:'approve'},admin);
+ assert.equal((await db.get('volunteers','volunteers0')).data.postBearerOrder,0);
+ await assert.rejects(api.act('reorder',{collection:'gallery',field:'postBearerOrder',ids:[]},admin),/Invalid order field/);
+ }finally{m.restore()}
+});

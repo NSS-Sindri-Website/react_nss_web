@@ -141,3 +141,6 @@
 .nss-admin .nss-portrait-control input[type=range]{width:100%;height:32px;min-width:0;padding:0;border:0;accent-color:#26377c;background:transparent}
 .nss-portrait-editor .nss-help{margin:6px 0;font-size:12px}
 @media(max-width:600px){.nss-portrait-layout{grid-template-columns:1fr}.nss-portrait-editor{padding:12px}.nss-portrait-preview{max-width:220px}.nss-portrait-layout>div:first-child{text-align:center}}
+
+/* Non-blocking save feedback and stable reorder surface. */
+.nss-order-status{font-size:12px;color:#38577f;margin:6px 0;min-height:18px}.nss-order-saving .nss-drag-handle,.nss-order-saving .nss-inline-actions button,.nss-order-saving .nss-register-actions button{pointer-events:none;opacity:.55}.nss-floating-notice{position:fixed;right:16px;bottom:16px;z-index:1000;max-width:min(380px,calc(100vw - 32px));box-shadow:0 3px 18px #14264530;margin:0}.nss-background-saving{position:fixed;right:16px;top:12px;z-index:1000;background:#26377c;color:white;border-radius:20px;padding:7px 14px;pointer-events:none}.nss-reorder-card,.nss-volunteer-card{transition:box-shadow .15s ease,background-color .15s ease}.nss-drop-target{outline:2px solid #26377c;outline-offset:-2px;background:#eef3ff!important}
