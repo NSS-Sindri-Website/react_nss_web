@@ -43,3 +43,5 @@ test('only Super Admin may delete audit records; deletion is permanent without r
  try{await assert.rejects(api.act('auditDelete',{ids:['a']},president),/Only Super Admin/);assert.equal(records.size,2);const result=await api.act('auditDelete',{ids:['a','b']},admin);assert.equal(result.deleted,2);assert.equal(records.size,0);assert.equal(writes.length,2);assert.equal(writes[0].version,'v1');}
  finally{Object.assign(db,originals)}
 });
+
+test('audit read is limited to six requested roles',async()=>{const d=require('./nss-domain.cjs'),original=db.auditPage;db.auditPage=async()=>({rows:[]});try{const permitted=['super_admin','president','vice_president','secretary','treasurer','auditor'];for(const role of d.ROLES){const a={active:true,uid:'synthetic',roles:[role]};assert.equal(d.hasPermission(a,'auditRead'),permitted.includes(role));if(permitted.includes(role))await api.act('auditPage',{size:20},a);else await assert.rejects(api.act('auditPage',{size:20},a),/Access denied/);}}finally{db.auditPage=original}});

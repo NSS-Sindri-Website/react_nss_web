@@ -299,3 +299,7 @@ Super Admin and President can directly manage homepage hero slides. Content Mana
 The approval list is compact; expand request details to view the attendance list, event dates, and approval history. Enter a reason for Request changes or Reject. A returned request can be resent with a comment (edit content or attendance where available). A first rejection may be reopened with a comment; second rejection is final. Homepage hero supports up to four images (5 MB each); gallery up to 100 (4 MB each); event up to five (2.6 MB each). Use the Desktop or Mobile hero preview to check the framing.
 
 Public first visit per browser tab session shows the approved 1-second NSS logo splash, with red progress bar, smooth fade, and reduced-motion handling. The admin login and internal navigation do not replay this screen.
+
+
+### Approval and media update
+Pending applicants can take back a request and resend it with a comment, or delete it. President and Super Admin can delete approval-list entries; published data stays intact and approved unpaid bills must be paid first. Audit viewing: Super Admin, President, Vice President, Secretary, Treasurer and Auditor only; Super Admin alone can delete audit entries. Volunteer photos accept up to 2 MB and are optimized locally to at most 1440px, usually WebP. MySQL stores records/metadata; Cloudinary stores uploaded image/document binaries. The public welcome screen shows both existing institutional logos for three seconds, once per browser session.

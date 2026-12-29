@@ -292,3 +292,23 @@ test('approval presentation resolves only related event and volunteer name, bran
 test('hero deletion requests require approval and do not remove shared assets',async()=>{const m=memory(),remove=db.remove,commit=db.commit;try{db.remove=(c,id,version)=>({c,id,version,remove:true});db.commit=async writes=>{const ordinary=writes.filter(w=>!w.remove),deleted=writes.filter(w=>w.remove);for(const w of deleted)assert.equal((await db.get(w.c,w.id)).updateTime,w.version);await commit(ordinary);for(const w of deleted)m.data.delete(w.c+'/'+w.id)};m.seed('hero','slide',{caption:'Synthetic',assetId:'asset',published:true});m.seed('assets','asset',{publicId:'shared'});const version=(await db.get('hero','slide')).updateTime;await assert.rejects(api.act('heroDelete',{id:'slide',version},actor('sponsor','sponsorship_head')),/Access denied/);const r=await api.act('heroDelete',{id:'slide',version},actor('cm','content_manager'));assert.equal(r.pendingApproval,true);assert.ok(await db.get('hero','slide'));await api.act('approvalDecide',{id:r.id,decision:'approve'},president);assert.equal(await db.get('hero','slide'),null);assert.ok(await db.get('assets','asset'))}finally{db.remove=remove;m.restore()}});
 
 test('hero and gallery cap protects new records, existing images preserved',async()=>{const m=memory();try{m.seed('assets','a',{access:'upload',resource:'image',url:'https://example.invalid/a.jpg'});for(let i=0;i<4;i++)m.seed('hero','hero'+i,{photoUrl:'https://example.invalid/a.jpg'});for(let i=0;i<100;i++)m.seed('gallery','gallery'+i,{photoUrl:'https://example.invalid/a.jpg'});await assert.rejects(api.act('save',{collection:'hero',data:{assetId:'a',published:true}},admin),/Maximum 4/);await assert.rejects(api.act('save',{collection:'gallery',data:{assetId:'a',published:true}},admin),/Maximum 100/);assert.equal((await db.list('hero')).length,4);assert.equal((await db.list('gallery')).length,100)}finally{m.restore()}});
+
+test('pending requester can withdraw, resubmit and delete; leadership delete preserves published records',async()=>{const m=memory();try{
+ const req=await api.act('save',{collection:'notices',data:{title:'Synthetic notice',description:'QA',eventDate:'2026-12-31',published:true}},vp);
+ await assert.rejects(api.act('approvalWithdraw',{id:req.id},alumni),/restricted/);
+ await assert.rejects(api.act('approvalDelete',{id:req.id},alumni),/restricted/);
+ await api.act('approvalWithdraw',{id:req.id},vp);assert.equal((await db.get('approvals',req.id)).data.status,'withdrawn');
+ await assert.rejects(api.act('approvalDecide',{id:req.id,decision:'approve'},president),/not awaiting/);
+ await assert.rejects(api.act('approvalDelete',{id:req.id},vp),/restricted/);
+ await api.act('resubmit',{id:req.id,remarks:'Corrected'},vp);assert.equal((await db.get('approvals',req.id)).data.status,'pending_president');
+ await api.act('approvalDelete',{id:req.id},vp);assert.ok((await db.get('approvals',req.id)).data.deletedAt);
+ await assert.rejects(api.act('approvalDecide',{id:req.id,decision:'approve'},president),/not awaiting/);
+ assert.equal((await db.list('notices')).length,0);
+ const live=await api.act('save',{collection:'notices',data:{title:'Synthetic published',description:'QA',eventDate:'2026-12-31',published:true}},vp);
+ await api.act('approvalDecide',{id:live.id,decision:'approve'},president);await api.act('approvalDelete',{id:live.id},president);
+ assert.equal((await db.list('notices')).length,1);assert.ok((await db.get('approvals',live.id)).data.deletedAt);
+ const second=await api.act('save',{collection:'notices',data:{title:'Another synthetic',description:'QA',eventDate:'2026-12-31',published:true}},vp);
+ await api.act('approvalDelete',{id:second.id},admin);assert.ok((await db.get('approvals',second.id)).data.deletedAt);
+ }finally{m.restore()}
+});
+test('withdrawn and deleted bills do not inflate outstanding balances',()=>{const details={date:'2026-12-31',amountPaise:100,description:'Synthetic'},r=d.report({from:'2026-12-01',to:'2026-12-31',approvals:[{id:'a',kind:'bill',status:'withdrawn',details},{id:'b',kind:'bill',status:'pending_president',deletedAt:'2026-12-30',details},{id:'c',kind:'bill',status:'approved',details}]});assert.deepEqual(r.outstanding.map(x=>x.id),['c']);});

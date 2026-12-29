@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" href="%PUBLIC_URL%/images/nssLogo.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="%PUBLIC_URL%/images/nss-favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#24346b" />
     <meta
@@ -39,18 +39,18 @@
     <title>NSS BIT Sindri</title>
   <style>
     #nss-startup{position:fixed;inset:0;z-index:2147483647;display:none;place-items:center;background:white;color:#24346b;pointer-events:none;font-family:Arial,sans-serif;box-sizing:border-box}
-    #nss-startup.is-visible{display:grid;pointer-events:auto;animation:nss-startup-hide 1s ease-in-out both}
+    #nss-startup.is-visible{display:grid;pointer-events:auto;animation:nss-startup-hide 3s ease-in-out both}
     #nss-startup .nss-startup-content{text-align:center;display:grid;justify-items:center;gap:20px}
-    #nss-startup img{width:100px;height:100px;object-fit:contain}#nss-startup strong{font-size:20px;letter-spacing:1.1px;font-weight:700;margin:0}
+    #nss-startup .nss-startup-logos{display:flex;align-items:center;justify-content:center;gap:24px}#nss-startup img{width:clamp(76px,18vw,110px);height:clamp(76px,18vw,110px);object-fit:contain}#nss-startup strong{font-size:clamp(15px,4vw,22px);letter-spacing:.8px;font-weight:700;margin:0 16px;line-height:1.5}
     #nss-startup .nss-startup-line{width:110px;height:3px;border-radius:6px;background:#e4e7ef;overflow:hidden}
-    #nss-startup .nss-startup-line::before{content:'';display:block;width:100%;height:100%;background:#bf2238;border-radius:6px;transform:scaleX(0);transform-origin:left;animation:nss-startup-progress .8s linear forwards}
+    #nss-startup .nss-startup-line::before{content:'';display:block;width:100%;height:100%;background:#bf2238;border-radius:6px;transform:scaleX(0);transform-origin:left;animation:nss-startup-progress 2.6s linear forwards}
     @keyframes nss-startup-progress{to{transform:scaleX(1)}}@keyframes nss-startup-hide{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
-    @media(prefers-reduced-motion:reduce){#nss-startup.is-visible{animation:nss-startup-hide 1s steps(1,end) both}#nss-startup .nss-startup-line::before{animation:none;transform:scaleX(1)}}
+    @media(prefers-reduced-motion:reduce){#nss-startup.is-visible{animation:nss-startup-hide 3s steps(1,end) both}#nss-startup .nss-startup-line::before{animation:none;transform:scaleX(1)}}
   </style></head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="nss-startup" aria-hidden="true"><div class="nss-startup-content"><img src="%PUBLIC_URL%/images/nssLogo.png" width="100" height="100" alt=""><strong>NSS BIT SINDRI</strong><div class="nss-startup-line"></div></div></div>
-    <script>(function(){var el=document.getElementById('nss-startup');var p=location.pathname;var admin=/^\/(?:admin|nss-admin|nss-user|nss-login)(?:\/|$)/.test(p);var seen=false;try{seen=sessionStorage.getItem('nss-startup-seen')==='1';if(!seen&&!admin)sessionStorage.setItem('nss-startup-seen','1');}catch(e){}if(seen||admin){el.remove();return;}el.classList.add('is-visible');setTimeout(function(){el.remove();},1050);})();</script>
+    <div id="nss-startup" aria-hidden="true"><div class="nss-startup-content"><div class="nss-startup-logos"><img src="%PUBLIC_URL%/images/bitLogo.png" width="100" height="100" alt=""><img src="%PUBLIC_URL%/images/nssLogo.png" width="100" height="100" alt=""></div><strong>NSS BIT SINDRI WELCOMES YOU ALL</strong><div class="nss-startup-line"></div></div></div>
+    <script>(function(){var el=document.getElementById('nss-startup');var p=location.pathname;var admin=/^\/(?:admin|nss-admin|nss-user|nss-login)(?:\/|$)/.test(p);var seen=false;try{seen=sessionStorage.getItem('nss-startup-seen')==='1';if(!seen&&!admin)sessionStorage.setItem('nss-startup-seen','1');}catch(e){}if(seen||admin){el.remove();return;}el.classList.add('is-visible');setTimeout(function(){el.remove();},3050);})();</script>
     <div id="root"></div>
     <!--
       This HTML file is a template.

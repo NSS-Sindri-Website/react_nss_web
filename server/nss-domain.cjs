@@ -10,6 +10,7 @@ const PERMISSIONS = Object.freeze({
   certificates: ['technical_head','super_admin','president','secretary','vice_president'],
   exportRequest: ['technical_head','vice_president','super_admin','president','alumni_incharge'],
   users: ['super_admin'],
+  auditRead: ['super_admin','president','vice_president','secretary','treasurer','auditor'],
   officeRead: ['technical_head','super_admin','president','vice_president'],
   passwordReset: ['super_admin','president'],
   banners: ['technical_head','vice_president','super_admin','president','event_manager'],
@@ -62,7 +63,7 @@ function makeApprovalRecord({kind,id,createdBy,now,details}) {
 }
 function approveRecord(record,actor,{decision,remarks='',at,forwardToSuperAdmin=false}) {
   requirePermission(actor,'approval');
-  invariant(record&&['pending_president','pending_super_admin'].includes(record.status),'Record is not awaiting approval',409);
+  invariant(record&&!record.deletedAt&&['pending_president','pending_super_admin'].includes(record.status),'Record is not awaiting approval',409);
   invariant(actor.uid&&actor.uid!==record.createdBy,'An applicant cannot approve their own request',403);
   invariant(['approve','request_changes','reject'].includes(decision),'Invalid decision');
   const role=record.status==='pending_president'?'president':'super_admin';
@@ -75,7 +76,7 @@ function approveRecord(record,actor,{decision,remarks='',at,forwardToSuperAdmin=
   return {...record,status,rejectionCount,approvals:[...record.approvals,a],history:[...record.history,{...a,action:decision}],updatedAt:at};
 }
 function resubmitRecord(record,actor,details,at,remarks='') {
-  invariant(['changes_requested','rejected'].includes(record.status),'Only returned or first-rejected requests may be resubmitted',409);
+  invariant(!record.deletedAt&&['changes_requested','rejected','withdrawn'].includes(record.status),'Only returned or first-rejected requests may be resubmitted',409);
   const comment=cleanText(remarks,2000,true);
   invariant(actor.active&&record.createdBy===actor.uid,'Only the original submitter can resubmit',403);
   return {...record,details,revision:record.revision+1,status:'pending_president',approvals:[],history:[...record.history,{action:record.status==='rejected'?'reopened':'resubmitted',uid:actor.uid,name:actor.name||'Requester',at,remarks:comment}],updatedAt:at};
@@ -103,7 +104,7 @@ function report({events=[],ledger=[],approvals=[],from,to,openingPaise=0}) {
   for(const [id,amount] of Object.entries(expenseByEvent))if(!breakdown.some(x=>x.id===id))breakdown.push({id,title:id==='general'?'General expenses':'Unlinked historical event',eventDate:'',inPeriod:false,budgetPaise:0,spentPaise:amount});
   const transactions=ledger.filter(t=>t.status==='posted'&&t.date>=from&&t.date<=to).map(t=>({id:t.id,date:t.date,kind:t.kind,category:t.category||'',description:t.description||'',payer:t.payer||'',eventTitle:events.find(e=>e.id===t.eventId)?.title||'',amountPaise:t.amountPaise,mode:t.mode||'',reference:t.reference||''})).sort((a,b)=>a.date.localeCompare(b.date));
   const eventDetails=breakdown.flatMap(e=>{const by=new Map();const source=events.find(x=>x.id===e.id);for(const x of source?.approvedBudgetItems||[]){const a=by.get(x.category)||{event:e.title,category:x.category,budgetPaise:0,spentPaise:0};a.budgetPaise+=x.amountPaise;by.set(x.category,a);}for(const t of ledger.filter(t=>t.status==='posted'&&t.kind==='expense'&&t.date>=from&&t.date<=to&&(t.eventId||'general')===e.id)){const key=t.category||'Other',a=by.get(key)||{event:e.title,category:key,budgetPaise:0,spentPaise:0};a.spentPaise+=t.amountPaise;by.set(key,a);}return [...by.values()].map(x=>({...x,variancePaise:x.budgetPaise-x.spentPaise}));});
-  const outstanding=approvals.filter(r=>r.kind==='bill'&&!r.paymentId&&r.status!=='changes_requested'&&r.details?.date>=from&&r.details.date<=to).map(r=>({id:r.id,eventTitle:events.find(e=>e.id===r.details.eventId)?.title||'General',description:r.details.description,amountPaise:r.details.amountPaise,date:r.details.date,status:r.status}));
+  const outstanding=approvals.filter(r=>r.kind==='bill'&&!r.deletedAt&&!r.paymentId&&['pending_president','pending_super_admin','approved'].includes(r.status)&&r.details?.date>=from&&r.details.date<=to).map(r=>({id:r.id,eventTitle:events.find(e=>e.id===r.details.eventId)?.title||'General',description:r.details.description,amountPaise:r.details.amountPaise,date:r.details.date,status:r.status}));
   return {from,to,openingPaise:opening,incomePaise:received,spentPaise:spent,closingPaise:opening+received-spent,eventsCount:selected.length,incomeBySource,expenseByEvent,expenseByCategory,breakdown,eventDetails,transactions,outstanding,undatedEvents:events.filter(e=>!e.eventDate).length};
 }
 function certificateId(batch,sequence) {
