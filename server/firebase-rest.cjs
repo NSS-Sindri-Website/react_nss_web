@@ -52,8 +52,26 @@ async function whereEqual(collection,field,equals,max=3000){
  const response=await request('POST',parent+':runQuery',{structuredQuery:{from:[{collectionId:collection}],where:{fieldFilter:{field:{fieldPath:field},op:'EQUAL',value:value(equals)}},limit:max+1}});
  const result=(response||[]).filter(x=>x.document).map(x=>fromDocument(x.document));invariant(result.length<=max,'Collection exceeds safe report limit',413);return result;
 }
+// Sorted Firestore cursor: date filtering uses the existing single-field at index.
+async function auditPage({size,actor='',from='',to='',cursor=null}){
+ const parent=collectionName('audit').replace(/\/[^/]+$/,'');
+ const where=[];if(from)where.push({fieldFilter:{field:{fieldPath:'at'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:from}}});if(to)where.push({fieldFilter:{field:{fieldPath:'at'},op:'LESS_THAN',value:{stringValue:to}}});
+ const base={from:[{collectionId:'audit'}],orderBy:[{field:{fieldPath:'at'},direction:'DESCENDING'},{field:{fieldPath:'__name__'},direction:'DESCENDING'}],...(where.length?{where:where.length===1?where[0]:{compositeFilter:{op:'AND',filters:where}}}:{})};
+ const result=[];let last=cursor,more=true,scanned=0;
+ // Actor search is case insensitive; bounded scans avoid an unindexed compound query.
+ while(result.length<size&&more&&scanned<500){
+  const limit=actor?100:Math.min(101,size-result.length+1);
+  const q={...base,limit,...(last?{startAt:{values:[{stringValue:last.at},{referenceValue:name('audit',last.id)}],before:false}}:{})};
+  const wire=await request('POST',parent+':runQuery',{structuredQuery:q});
+  const batch=(wire||[]).filter(x=>x.document).map(x=>fromDocument(x.document));more=batch.length===limit;
+  for(let i=0;i<batch.length;i++){const x=batch[i];last={id:x.id,at:x.data.at};scanned++;const r={...x.data,id:x.id};if(!actor||[r.name,r.uid].some(v=>String(v||'').toLowerCase().includes(actor)))result.push(r);if(result.length===size){more=more||i<batch.length-1;break;}}
+  if(!batch.length)more=false;
+ }
+ return {rows:result,nextCursor:more?last:null,scanned};
+}
 function create(collection,id,data){return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{exists:false}};}
 function replace(collection,id,data,updateTime){invariant(updateTime,'An update requires a verified previous version',409);return {update:{name:name(collection,id),fields:fields(data)},currentDocument:{updateTime}};}
+function remove(collection,id,updateTime){invariant(updateTime,'A deletion requires a verified previous version',409);return {delete:name(collection,id),currentDocument:{updateTime}};}
 async function commit(writes){
  invariant(Array.isArray(writes)&&writes.length>0&&writes.length<=450,'Invalid number of writes');
  const qa=qaContext.getStore();if(qa){const prefix=config().base+'/nssWorkspaces/'+qa.namespace+'/';for(const w of writes){const target=w.update?.name||w.delete;invariant(typeof target==='string'&&target.startsWith(prefix),'QA write escaped isolated workspace',403);if(w.update)qa.documents.add(target);}}
@@ -75,4 +93,4 @@ async function verifyIdToken(token){
  const body=await response.json(),u=body.users?.[0];invariant(u&&u.localId&&u.emailVerified===true&&!u.disabled,'A verified active email is required',403);
  return {uid:u.localId,email:u.email,name:u.displayName||u.email};
 }
-module.exports={config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,commit,verifyIdToken,withQaWorkspace};
+module.exports={auditPage,config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,remove,commit,verifyIdToken,withQaWorkspace};
