@@ -93,16 +93,26 @@ async function prepareChange(action,v,actor){
 }
 async function workspaceChange(action,v,actor){const p=await prepareChange(action,v,actor);if(leadership(actor)){await db.commit(p.writes);return p.record||{success:true};}const id=uuid(),rec=d.makeApprovalRecord({kind:'workspace_change',id,createdBy:actor.uid,now:now(),details:{action,payload:p.payload,description:p.description,requestedBy:actor.name,roles:actor.roles}});await db.commit([db.create('approvals',id,rec),audit(actor,'submit','approvals',id)]);return {pendingApproval:true,id,status:rec.status};}
 const publicFields=(c,r)=>c==='volunteers'?{...d.publicVolunteer(r),postBearer:bool(r.postBearer),postBearerOrder:r.postBearerOrder??null}:Object.fromEntries(['id','title','description','caption','eventDate','endDate','termId','legacySession','originalDateText','photoUrl','photoFit','photoPosition','order','featured','status'].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));
-async function publicContent(c,view){
- if(c==='banners'){invariant(!view,'Invalid banner view');return banner.activeBanners(await rows(c));}
- invariant(['events','gallery','volunteers','notices'].includes(c),'Unknown public resource',404);
- invariant(!view||(c==='volunteers'&&view==='leaders')||(['events','gallery'].includes(c)&&view==='compact'),'Invalid public view');
- const [migration,records]=await Promise.all([db.get('system','legacyMigration'),view==='leaders'?matching('volunteers','postBearer',true):matching(c,'published',true)]);
- invariant(migration?.data.complete,'Content migration is not ready',503);
+async function publicRows(c,view){
+ const records=await (view==='leaders'?matching('volunteers','postBearer',true):matching(c,'published',true));
  let result=records.filter(x=>x.published&&!x.archived).map(r=>publicFields(c,r)).sort((a,b)=>(a.order||0)-(b.order||0));
  if(view==='leaders')result=result.sort((a,b)=>(a.postBearerOrder??0)-(b.postBearerOrder??0));
  if(view==='compact'&&c==='events')result=result.sort((a,b)=>String(b.eventDate||'').localeCompare(a.eventDate||'')).slice(0,6);
  if(view==='compact'&&c==='gallery')result=result.filter(r=>r.photoUrl).slice(0,12);
+ return result;
+}
+async function publicContent(c,view){
+ if(c==='banners'){invariant(!view,'Invalid banner view');return banner.activeBanners(await rows(c));}
+ if(c==='home'){
+  invariant(!view,'Invalid home view');
+  const [migration,events,volunteers,gallery]=await Promise.all([db.get('system','legacyMigration'),publicRows('events','compact'),publicRows('volunteers','leaders'),publicRows('gallery','compact')]);
+  invariant(migration?.data.complete,'Content migration is not ready',503);
+  return {events,volunteers,gallery};
+ }
+ invariant(['events','gallery','volunteers','notices'].includes(c),'Unknown public resource',404);
+ invariant(!view||(c==='volunteers'&&view==='leaders')||(['events','gallery'].includes(c)&&view==='compact'),'Invalid public view');
+ const [migration,result]=await Promise.all([db.get('system','legacyMigration'),publicRows(c,view)]);
+ invariant(migration?.data.complete,'Content migration is not ready',503);
  return result;
 }
 async function listPrivate(c,actor){if(c==='strength'){invariant(actor?.active===true,'Access denied',403);return d.strengthReport(await rows('volunteers'));}if(c==='officeAccounts'){requirePermission(actor,'officeRead');return (await rows('users')).map(({id,name,roles,active,authType,term,temporary,expiresAt})=>({id,name,roles,active:active&&(!temporary||expiresAt>Date.now()),authType,term,temporary,expiresAt}));}if(c==='certificateMembers'){requirePermission(actor,'certificates');return (await rows('volunteers')).map(({id,name,batch,certificateId})=>({id,name,batch,certificateId}));}if(c==='budgetCategories'){requirePermission(actor,'financeRead');return rows(c);}if(c==='managedUsers'){requirePermission(actor,'passwordReset');return (await rows('users')).map(roles.publicUser);}if(c==='resetUsers'){requirePermission(actor,'passwordReset');return (await rows('users')).filter(r=>r.active&&r.authType!=='role').map(roles.publicUser);}if(c==='events'){invariant(hasPermission(actor,'content')||hasPermission(actor,'financeRead')||hasPermission(actor,'volunteers'),'Access denied',403);const records=await rows(c);return hasPermission(actor,'financeRead')?records:records.map(({approvedBudgetItems,budgetApprovalId,...x})=>x);}if(resourcePerm[c])requirePermission(actor,resourcePerm[c]);else if(c==='ledger')requirePermission(actor,'financeRead');else if(c==='audit')requirePermission(actor,'officeRead');else if(c==='users'||c==='invitations')requirePermission(actor,'users');else if(c==='legacyMemberReview')requirePermission(actor,'volunteers');else if(c==='approvals'){const a=await rows(c);return a.filter(r=>hasPermission(actor,'approval')||r.createdBy===actor.uid||(hasPermission(actor,'financeRead')&&['bill','event_budget','term_close'].includes(r.kind)));}else throw new DomainError('Unknown resource',404);return c==='users'?(await rows(c)).map(roles.publicUser):c==='volunteers'?(await rows(c)).map(r=>({...r,...d.membershipWindow(r),membershipStatus:d.effectiveMembership(r.batch,r.membershipStatus)})):rows(c);}

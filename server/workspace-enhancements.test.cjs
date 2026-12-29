@@ -150,6 +150,8 @@ test('homepage API returns only published post bearers and bounded compact event
  const leaders=await api.publicContent('volunteers','leaders');assert.equal(leaders.length,1);assert.equal(leaders[0].name,'Leader');assert.ok(!('rollNumber' in leaders[0]));
  const events=await api.publicContent('events','compact');assert.equal(events.length,6);assert.equal(events[0].title,'Event 14');assert.ok(!('approvedBudgetItems' in events[0]));
  const gallery=await api.publicContent('gallery','compact');assert.equal(gallery.length,12);assert.equal(gallery[0].caption,'Photo 0');
+ const aggregate=await api.publicContent('home');assert.deepEqual(aggregate,{events,volunteers:leaders,gallery});
+ await assert.rejects(api.publicContent('home','compact'),/Invalid home view/);
  assert.equal((await api.publicContent('volunteers')).length,2);assert.equal((await api.publicContent('events')).length,15);
  await assert.rejects(api.publicContent('volunteers','compact'),/Invalid public view/);
  }finally{m.restore()}
@@ -181,8 +183,8 @@ test('synthetic portrait create, crop-save, fresh public refresh, stale-write de
 test('public resources have bounded cache; post-save fresh reads and private calls bypass cache',async()=>{
  const m=memory();try{m.seed('system','legacyMigration',{complete:true});const handler=require('../api/nss.js');
  const invoke=async query=>{const headers={};let status,body;const res={setHeader:(k,v)=>headers[k]=v,status:n=>{status=n;return res},json:v=>{body=v;return res}};await handler({method:'GET',query,headers:{}},res);return {headers,status,body}};
- for(const q of [{public:'volunteers',fresh:'1'},{public:'volunteers',view:'leaders',fresh:'1'},{public:'banners'}]){const r=await invoke(q);assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'no-store')}
- for(const q of [{public:'gallery'},{public:'volunteers'},{public:'volunteers',view:'leaders'}]){const r=await invoke(q);assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'public, max-age=0, s-maxage=30, must-revalidate');}
+ for(const q of [{public:'volunteers',fresh:'1'},{public:'volunteers',view:'leaders',fresh:'1'},{public:'home',fresh:'1'},{public:'banners'}]){const r=await invoke(q);assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'no-store')}
+ for(const q of [{public:'gallery'},{public:'volunteers'},{public:'volunteers',view:'leaders'},{public:'home'}]){const r=await invoke(q);assert.equal(r.status,200);assert.equal(r.headers['Cache-Control'],'public, max-age=0, s-maxage=30, must-revalidate');}
  const denied=await invoke({collection:'volunteers'});assert.equal(denied.status,401);assert.equal(denied.headers['Cache-Control'],'no-store');
  }finally{m.data.clear();m.restore()}
 });
@@ -200,4 +202,34 @@ test('editing browser requests uncached public data after a successful synthetic
   await client({public:'volunteers',view:'leaders'});assert.match(requests.at(-1).url,/fresh=1/);
   await client({collection:'volunteers'},'synthetic-fixture-token');assert.ok(!requests.at(-1).url.includes('fresh='));
  }finally{global.fetch=previousFetch;if(previousStorage===undefined)delete global.localStorage;else global.localStorage=previousStorage;}
+});
+
+test('synthetic bill, budget, dual approval, payment, report and restricted export end to end',async()=>{
+ const m=memory();try{
+  const treasurer=actor('treasury','treasurer');
+  m.seed('events','qa-event',{title:'Synthetic blood donation',eventDate:'2026-09-15',published:false});
+  m.seed('assets','qa-receipt',{access:'authenticated',resource:'image',url:'https://example.invalid/receipt.png'});
+  m.seed('volunteers','qa-member',{name:'Synthetic Member',batch:2024,rollNumber:'QA-001',published:false});
+  const budget=await api.act('approvalSubmit',{kind:'event_budget',details:{eventId:'qa-event',items:[{category:'Medical supplies',amountPaise:200000}]}},treasurer);
+  await api.act('approvalDecide',{id:budget.id,decision:'approve'},president);
+  assert.equal((await db.get('events','qa-event')).data.approvedBudgetItems,undefined);
+  await api.act('approvalDecide',{id:budget.id,decision:'approve'},admin);
+  assert.equal((await db.get('events','qa-event')).data.approvedBudgetItems[0].amountPaise,200000);
+  await api.act('income',{payer:'Synthetic sponsor',category:'Donation',amountPaise:500000,date:'2026-09-14',mode:'Cash',attachments:[]},admin);
+  const bill=await api.act('approvalSubmit',{kind:'bill',details:{eventId:'qa-event',category:'Medical supplies',description:'Synthetic bill',vendor:'Synthetic vendor',amountPaise:125000,date:'2026-09-15',attachments:['qa-receipt']}},treasurer);
+  await assert.rejects(api.act('pay',{id:bill.id,date:'2026-09-15',mode:'Cash'},treasurer),/Both approvals/);
+  await api.act('approvalDecide',{id:bill.id,decision:'approve'},president);
+  await assert.rejects(api.act('pay',{id:bill.id,date:'2026-09-15',mode:'Cash'},treasurer),/Both approvals/);
+  await api.act('approvalDecide',{id:bill.id,decision:'approve'},admin);
+  const unposted=await api.act('report',{term:'2026-2027'},treasurer);assert.equal(unposted.spentPaise,0);assert.equal(unposted.outstanding.length,1);
+  await api.act('pay',{id:bill.id,date:'2026-09-16',mode:'Cash'},treasurer);
+  await assert.rejects(api.act('pay',{id:bill.id,date:'2026-09-16',mode:'Cash'},treasurer),/already posted/);
+  const report=await api.act('report',{term:'2026-2027'},treasurer);
+  assert.equal(report.incomePaise,500000);assert.equal(report.spentPaise,125000);assert.equal(report.closingPaise,375000);assert.equal(report.eventsCount,1);assert.equal(report.outstanding.length,0);assert.equal(report.eventDetails[0].variancePaise,75000);
+  const exp=await api.act('approvalSubmit',{kind:'export',details:{batch:2024,reason:'Synthetic QA only'}},alumni);
+  await assert.rejects(api.act('exportDownload',{id:exp.id},alumni),/not found/i);
+  await api.act('approvalDecide',{id:exp.id,decision:'approve'},president);await api.act('approvalDecide',{id:exp.id,decision:'approve'},admin);
+  await assert.rejects(api.act('exportDownload',{id:exp.id},admin),/not available/i);
+  const snapshot=await api.act('exportDownload',{id:exp.id},alumni);assert.equal(snapshot.records.length,1);assert.equal(snapshot.records[0].rollNumber,'QA-001');
+ }finally{m.data.clear();m.restore()}
 });
