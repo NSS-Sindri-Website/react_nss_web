@@ -255,3 +255,8 @@
 .nss-hero-preview-frame{margin:12px auto;max-width:100%;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}.nss-hero-preview-frame.mobile{width:390px}.nss-hero-preview-frame .nss-hero-media-full{height:auto;aspect-ratio:1.923;min-height:220px;max-height:680px}.nss-approval-attendance-revise{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;max-height:350px;overflow:auto;padding:8px}
 
 .nss-reference-id{font-size:.78rem;font-weight:600;letter-spacing:.025em;color:#52647e;overflow-wrap:anywhere;margin:.25rem 0;}
+
+.nss-hero-frame-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;align-items:end;margin:12px 0}
+.nss-hero-preview-frame.desktop{width:100%}
+.nss-hero-preview-frame.desktop .nss-hero-media.nss-hero-media-full{height:auto;aspect-ratio:1280/666;min-height:0;max-height:none}
+.nss-hero-preview-frame.mobile .nss-hero-media.nss-hero-media-full{height:auto;aspect-ratio:390/220;min-height:0;max-height:none}

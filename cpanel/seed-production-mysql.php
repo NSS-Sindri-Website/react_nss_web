@@ -13,7 +13,7 @@ try{
  $allowed=['assets','gallery','events','volunteers','notices','sponsors','hero','documents','banners','budgetCategories','ledger','attendance','volunteerService','approvals','certificateReservations','certificateMemberReservations','certificates','contacts','legacyMemberReview','officialSequence'];
  $system=['legacyMigration','legacyContactsMigration','serviceHours'];$markers=[];$copy=[];$counts=[];$seen=[];
  foreach($s as $r){$c=$r['collection_name'];$d=json_decode($r['document_json'],true,512,JSON_THROW_ON_ERROR);if($c==='system')$markers[$r['document_id']]=$d;if(!in_array($c,$allowed,true)&&!($c==='system'&&in_array($r['document_id'],$system,true)))continue;
-  $fields=$c==='certificates'?['officialId']:array_keys(nssReferenceSpecs($c,$d));foreach($fields as $f){$id=$d[$f]??'';checkCutover(is_string($id)&&preg_match('/^NSS-[A-Z]+-\d{4}-\d{3,}$/D',$id)===1&&!isset($seen[$id]),'Missing or duplicate reference in '.$c);$seen[$id]=true;}
+  $fields=$c==='certificates'?['officialId']:array_keys(nssReferenceSpecs($c,$d));foreach($fields as $f){$id=$d[$f]??'';checkCutover(is_string($id)&&(preg_match('/^NSS-[A-Z]+-\d{4}-\d{3,}$/D',$id)===1||($c==='certificates'&&preg_match('~^BIT/NSS/\d{4}/(?!000)\d{3}$~D',$id)===1))&&!isset($seen[$id]),'Missing or duplicate reference in '.$c);$seen[$id]=true;}
   $copy[]=$r;$counts[$c]=($counts[$c]??0)+1;
  }
  checkCutover(($markers['legacyMigration']['complete']??false)===true,'Legacy migration incomplete');checkCutover(($markers['legacyContactsMigration']['complete']??false)===true&&($markers['legacyContactsMigration']['unreadableRecords']??-1)===0,'Contact migration incomplete');

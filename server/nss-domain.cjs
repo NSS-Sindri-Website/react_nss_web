@@ -107,9 +107,13 @@ function report({events=[],ledger=[],approvals=[],from,to,openingPaise=0}) {
   const outstanding=approvals.filter(r=>r.kind==='bill'&&!r.deletedAt&&!r.paymentId&&['pending_president','pending_super_admin','approved'].includes(r.status)&&r.details?.date>=from&&r.details.date<=to).map(r=>({id:r.id,...(r.billReference?{officialId:r.billReference}:{}),eventTitle:events.find(e=>e.id===r.details.eventId)?.title||'General',description:r.details.description,amountPaise:r.details.amountPaise,date:r.details.date,status:r.status}));
   return {from,to,openingPaise:opening,incomePaise:received,spentPaise:spent,closingPaise:opening+received-spent,eventsCount:selected.length,incomeBySource,expenseByEvent,expenseByCategory,breakdown,eventDetails,transactions,outstanding,undatedEvents:events.filter(e=>!e.eventDate).length};
 }
-function certificateId(batch,sequence) {
-  invariant(Number.isInteger(batch)&&batch>=1900&&batch<=2200&&Number.isInteger(sequence)&&sequence>0&&sequence<=999999,'Invalid certificate sequence');
-  return `NSS-BITS-${batch}-${String(sequence).padStart(5,'0')}`;
+function certificateId(year,sequence) {
+  invariant(Number.isInteger(year)&&year>=1900&&year<=2200&&Number.isInteger(sequence)&&sequence>0&&sequence<=999,'Invalid certificate sequence');
+  return `BIT/NSS/${year}/${String(sequence).padStart(3,'0')}`;
+}
+function certificateKey(id){
+  invariant(typeof id==='string'&&(/^(BIT\/NSS\/\d{4}\/(?!000)\d{3}|NSS-BITS-\d{4}-\d{5,6})$/.test(id)),'Invalid certificate ID');
+  return id.replace(/\//g,'-');
 }
 function driveUrl(value) {
   let u;try{u=new URL(value);}catch{throw new DomainError('Invalid certificate URL');}
@@ -160,4 +164,4 @@ function publicVolunteer(v) {
   return {id:v.id,name:v.name,batch:v.batch,membershipStatus:effectiveMembership(v.batch,v.membershipStatus),nssRole:v.nssRole||'',photoUrl:v.photoUrl||'',...portraitFrame(v),assetPath:v.assetPath||null,order:v.order||0,linkedinUrl:v.publicLinkedin===true?v.linkedinUrl||'':'',careerStatus:v.publicCareer===true?v.careerStatus||'':'',organization:v.publicCareer===true?v.organization||'':'',careerRole:v.publicCareer===true?v.careerRole||'':''};
 }
 function phoneNumber(value){const phone=cleanText(value??'',32);invariant(!phone||(/^[+0-9() .-]+$/.test(phone)&&phone.replace(/\D/g,'').length>=7&&phone.replace(/\D/g,'').length<=15),'Enter a valid phone number');return phone;}
-module.exports={phoneNumber,portraitFrame,weeklyHoursValue,volunteerServiceReport,dateIST,membershipWindow,eligibleMember,strengthReport,effectiveMembership,ROLES,PERMISSIONS,DomainError,invariant,hasPermission,requirePermission,isoDate,termForDate,termBounds,money,cleanText,validRoles,makeApprovalRecord,approveRecord,resubmitRecord,paymentFromBill,report,certificateId,driveUrl,linkedinUrl,publicVolunteer};
+module.exports={phoneNumber,portraitFrame,weeklyHoursValue,volunteerServiceReport,dateIST,membershipWindow,eligibleMember,strengthReport,effectiveMembership,ROLES,PERMISSIONS,DomainError,invariant,hasPermission,requirePermission,isoDate,termForDate,termBounds,money,cleanText,validRoles,makeApprovalRecord,approveRecord,resubmitRecord,paymentFromBill,report,certificateId,certificateKey,driveUrl,linkedinUrl,publicVolunteer};

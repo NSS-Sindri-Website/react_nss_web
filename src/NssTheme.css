@@ -48,3 +48,14 @@
 .nss-hero-media.nss-hero-media-full{width:100%;min-height:0;height:clamp(220px,52vw,680px);background:#f5f7fb}.nss-hero-media-full .nss-hero-image{object-fit:contain}.nss-hero-dots{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px 8px;background:#162958b8;border-radius:30px}.nss-hero-dots button{border:0;background:transparent;width:32px;height:30px;display:grid;place-items:center;padding:0}.nss-hero-dots button:after{content:'';width:9px;height:9px;background:#ffffff70;border-radius:50%}.nss-hero-dots button[aria-current=true]:after{background:white;box-shadow:0 0 0 2px #ffffff45}.nss-event-detail.nss-event-fullscreen{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;padding:0!important;overflow-y:auto;animation:nss-detail-in .22s ease-out}.nss-event-fullscreen>div{width:min(100%,1000px);margin:auto;padding:clamp(18px,4vw,45px);box-sizing:border-box}.nss-event-fullscreen>div>button{position:sticky;top:10px;z-index:2;display:block;margin-left:auto;background:white}.nss-event-fullscreen h2{font-size:clamp(1.7rem,4vw,2.5rem)}.nss-event-fullscreen p{margin:16px 0;line-height:1.7}.nss-event-fullscreen figure{margin:18px 0;overflow:hidden}.nss-event-fullscreen figure img{display:block;width:100%;max-height:75vh;object-fit:contain}@keyframes nss-detail-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.nss-event-detail.nss-event-fullscreen{animation:none}}
 
 .nss-hero-media.nss-hero-media-full{height:auto;aspect-ratio:1.923;min-height:220px;max-height:680px}
+
+/* Hero image framing remains independent of slideshow animation. */
+.nss-hero-motion{position:absolute;inset:0;overflow:hidden}
+.nss-hero-motion.hero-animation-fade{animation:nss-hero-fade .65s ease-out}
+.nss-hero-motion.hero-animation-slide{animation:nss-hero-slide .6s ease-out}
+.nss-hero-dots{background:transparent;padding:0;gap:0;border-radius:0;bottom:7px;z-index:2}
+.nss-hero-dots button{width:30px;height:32px;min-width:0;min-height:0;box-shadow:none}
+.nss-hero-dots button:after{width:6px;height:6px;background:#ffffffe0;box-shadow:0 0 0 1px #142751a0}
+.nss-hero-dots button[aria-current=true]:after{width:7px;height:7px;background:#fff;box-shadow:0 0 0 1.5px #142751}
+.nss-hero-dots button:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:50%}
+@media(prefers-reduced-motion:reduce){.nss-hero-motion{animation:none!important}}

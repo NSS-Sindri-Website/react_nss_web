@@ -102,7 +102,7 @@ JSON success: `{"data": ...}`; failures: `{"error":"..."}` with HTTP status. Pri
 | Method | Parameters/action | Purpose |
 |---|---|---|
 | GET | public=home/events/gallery/volunteers/notices/banners; view=compact/leaders when supported | Filtered public content. Home is bundled; dynamic public migration marker required. |
-| GET | verify=NSS-BITS-YYYY-NNNNN | Public approved certificate lookup |
+| GET | verify=BIT/NSS/YYYY/NNN | Public approved certificate lookup |
 | GET | config=1 | Public Firebase web configuration only (no service credentials) |
 | GET | me=1&portal=admin/user; collection=... | Authenticated actor, permitted private collection |
 | POST | roleLogin, roleLogout, roleCreate, roleRotate, tempCreate, passwordReset | Authentication and office-account administration |
@@ -222,3 +222,5 @@ Pending applicants can take back a request and resend it with a comment, or dele
 Official IDs use NSS-PREFIX-YEAR-SEQUENCE. VOL and certificate use admission batch; new other records use creation year (IST), legacy records use available historical date. IDs are generated and retained by the MySQL gateway in the same database transaction as a business write. The original storage keys and relationship fields never change. Approvals for bills receive APR and BIL references. Existing records are backfilled with unchanged storage keys and versions. Authentication/session IDs and system keys are intentionally excluded. Separate workspace counters are never reset or reused.
 
 MySQL production cutover uses the CLI-only cpanel/seed-production-mysql.php, preview and fingerprint-matched apply. Copy preserves document versions, canonical JSON, official IDs and counters and refuses nonempty production. The legacy Node script is for pre-MySQL Firestore only. Auth/session and environment diagnostic/audit collections are not copied.
+
+Certificate reference uses the India calendar year of request, three-digit unique sequence (001–999), e.g. `BIT/NSS/2026/017`. Database and reservation keys are slash-safe; legacy URLs remain verifiable.

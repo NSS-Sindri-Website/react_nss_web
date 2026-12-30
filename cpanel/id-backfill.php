@@ -18,7 +18,7 @@ function withoutIds(array $row): string {
 }
 function validateReferences(array $rows): array {
  $seen=[];$counts=[];$missing=0;
- foreach($rows as $row){if(!mapped($row))continue;$c=$row['collection_name'];$d=json_decode($row['document_json'],true,512,JSON_THROW_ON_ERROR);$fields=$c==='certificates'?['officialId']:array_keys(nssReferenceSpecs($c,$d));foreach($fields as $field){$v=$d[$field]??null;if(!is_string($v)||!preg_match('/^NSS-[A-Z]+-\d{4}-\d{3,}$/D',$v)){$missing++;continue;}if(isset($seen[$v]))throw new RuntimeException('Duplicate official reference in '.$c);$seen[$v]=true;}$counts[$c]=($counts[$c]??0)+1;}
+ foreach($rows as $row){if(!mapped($row))continue;$c=$row['collection_name'];$d=json_decode($row['document_json'],true,512,JSON_THROW_ON_ERROR);$fields=$c==='certificates'?['officialId']:array_keys(nssReferenceSpecs($c,$d));foreach($fields as $field){$v=$d[$field]??null;if(!is_string($v)||!(preg_match('/^NSS-[A-Z]+-\d{4}-\d{3,}$/D',$v)||($c==='certificates'&&preg_match('~^BIT/NSS/\d{4}/(?!000)\d{3}$~D',$v)))){$missing++;continue;}if(isset($seen[$v]))throw new RuntimeException('Duplicate official reference in '.$c);$seen[$v]=true;}$counts[$c]=($counts[$c]??0)+1;}
  return ['counts'=>$counts,'missing'=>$missing,'unique'=>count($seen)];
 }
 $ns=$argv[1]??'';$mode=$argv[2]??'preview';if(!in_array($ns,['uat','prod'],true)||!in_array($mode,['preview','apply'],true))exit(2);
