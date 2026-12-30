@@ -8,14 +8,26 @@ const sql=require('./mysql-storage.cjs');
 const mysqlEnabled=()=>process.env.NSS_DATA_BACKEND==='mysql';
 let cachedToken=null;const pendingTokens=new Map();
 function config(){
-  invariant(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'Firebase service account not configured',503);
-  let sa;try{sa=JSON.parse(Buffer.from(process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64,'base64').toString('utf8'));}catch{throw new DomainError('Invalid Firebase configuration',503);}
-  invariant(sa.project_id==='nss-bit-sindri'&&sa.client_email&&sa.private_key,'Unexpected Firebase service account project',503);
   const namespace=qaContext.getStore()?.namespace||readContext.getStore()||process.env.NSS_DATA_NAMESPACE||'uat';
   invariant(/^[a-z][a-z0-9_-]{0,32}$/.test(namespace),'Invalid data namespace',503);
   if(process.env.VERCEL_ENV==='production')invariant(namespace==='prod','Production namespace must be prod',503);
   if(process.env.VERCEL_ENV==='preview'&&!readContext.getStore()&&!qaContext.getStore())invariant(namespace==='uat','Preview namespace must be uat',503);
-  return {sa,namespace,base:`projects/${sa.project_id}/databases/(default)/documents`};
+  const encoded=process.env.NSS_FIREBASE_SERVICE_ACCOUNT_B64;
+  // Production MySQL still uses canonical document names as a wire format,
+  // but neither data service nor verified-email login requires a Firebase SA.
+  const prodMysql=process.env.VERCEL_ENV==='production'&&mysqlEnabled()&&process.env.NSS_DATA_NAMESPACE==='prod'&&namespace==='prod';
+  let sa=null;
+  if(encoded){
+    try{sa=JSON.parse(Buffer.from(encoded,'base64').toString('utf8'));}catch{throw new DomainError('Invalid Firebase configuration',503);}
+    invariant(sa?.project_id==='nss-bit-sindri'&&sa.client_email&&sa.private_key,'Unexpected Firebase service account project',503);
+  }else invariant(prodMysql,'Firebase service account not configured',503);
+  return {sa,namespace,base:`projects/${sa?.project_id||'nss-bit-sindri'}/databases/(default)/documents`};
+}
+function dataServiceAccount(){
+ const {sa,namespace}=config();
+ invariant(!(process.env.VERCEL_ENV==='production'&&mysqlEnabled()&&namespace==='prod'),'Firebase data access is disabled for production MySQL',403);
+ invariant(sa,'Firebase service account not configured',503);
+ return sa;
 }
 function signedAssertion(sa,scope="https://www.googleapis.com/auth/datastore"){
  const now=Math.floor(Date.now()/1000), enc=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url');
@@ -23,7 +35,7 @@ function signedAssertion(sa,scope="https://www.googleapis.com/auth/datastore"){
  const signature=crypto.sign('RSA-SHA256',Buffer.from(body),sa.private_key).toString('base64url');return body+'.'+signature;
 }
 async function accessToken(){
- const {sa}=config();if(cachedToken&&cachedToken.email===sa.client_email&&cachedToken.expires>Date.now()+60000)return cachedToken.token;
+ const sa=dataServiceAccount();if(cachedToken&&cachedToken.email===sa.client_email&&cachedToken.expires>Date.now()+60000)return cachedToken.token;
  if(pendingTokens.has(sa.client_email))return pendingTokens.get(sa.client_email);
  const pending=(async()=>{
   const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:signedAssertion(sa)})});
@@ -102,7 +114,7 @@ async function verifyIdToken(token){
  return {uid:u.localId,email:u.email,name:u.displayName||u.email};
 }
 async function readLegacyContacts(){
- const {sa}=config();const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:signedAssertion(sa,"https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email")})});
+ const sa=dataServiceAccount();const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:signedAssertion(sa,"https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email")})});
  invariant(r.ok,"Legacy contact authorization unavailable",503);const token=(await r.json()).access_token;
  const response=await fetch("https://nss-bit-sindri-default-rtdb.asia-southeast1.firebasedatabase.app/contactus.json",{headers:{Authorization:"Bearer "+token}});
  invariant(response.ok,"Legacy contacts could not be read. Check Realtime Database read permission.",503);const data=await response.json();invariant(data===null||(typeof data==="object"&&!Array.isArray(data)),"Unexpected legacy contact format",503);return data;
