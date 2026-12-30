@@ -1,6 +1,7 @@
 'use strict';
 const crypto=require('node:crypto'),db=require('./firebase-rest.cjs'),d=require('./nss-domain.cjs');
 const {invariant,cleanText,DomainError}=d;
+const matrixAccess=require('./role-access-matrix.cjs');
 const now=()=>new Date().toISOString(),hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 function active(actor){invariant(actor?.active===true&&Array.isArray(actor.roles)&&actor.roles.some(r=>d.ROLES.includes(r)),'Access denied',403);d.requirePermission(actor,'contacts');}
 function canDelete(actor){return actor.roles.some(r=>['president','super_admin','vice_president'].includes(r))}
@@ -27,7 +28,7 @@ async function submit(v,clientKey){
 async function list(actor){active(actor);return (await db.list('contacts')).filter(x=>!x.data.deleted).map(x=>({...x.data,id:x.id,version:x.data.contentVersion||x.updateTime})).sort((a,b)=>String(b.createdAt||b.updatedAt).localeCompare(String(a.createdAt||a.updatedAt)));}
 async function markRead(v,actor){
  active(actor);invariant(typeof v.id==='string'&&/^[A-Za-z0-9_-]{1,150}$/.test(v.id),'Invalid contact ID');invariant(typeof v.read==='boolean','Invalid read status');
- for(let attempt=0;attempt<3;attempt++){const x=await db.get('contacts',v.id);invariant(x&&!x.data.deleted,'Contact not found',404);if(Boolean(x.data.read)===v.read)return {id:x.id,read:v.read,version:x.data.contentVersion||x.updateTime};try{await db.commit([db.replace('contacts',x.id,{...x.data,contentVersion:x.data.contentVersion||x.updateTime,read:v.read,readAt:v.read?now():null},x.updateTime)]);const saved=await db.get('contacts',x.id);return {id:x.id,read:Boolean(saved.data.read),version:saved.data.contentVersion||saved.updateTime}}catch(e){if(e.status!==409||attempt===2)throw e;}}
+ for(let attempt=0;attempt<3;attempt++){const x=await db.get('contacts',v.id);invariant(x&&!x.data.deleted,'Contact not found',404);if(Boolean(x.data.read)===v.read)return {id:x.id,read:v.read,version:x.data.contentVersion||x.updateTime};try{matrixAccess.requireAccess(actor,'contacts','write');await db.commit([db.replace('contacts',x.id,{...x.data,contentVersion:x.data.contentVersion||x.updateTime,read:v.read,readAt:v.read?now():null},x.updateTime)]);const saved=await db.get('contacts',x.id);return {id:x.id,read:Boolean(saved.data.read),version:saved.data.contentVersion||saved.updateTime}}catch(e){if(e.status!==409||attempt===2)throw e;}}
 }
 async function prepare(action,v,actor){
  active(actor);invariant(['contactEdit','contactDelete'].includes(action),'Invalid contact action');
