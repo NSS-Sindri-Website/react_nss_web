@@ -97,6 +97,14 @@ async function commit(writes){if(Array.isArray(writes)&&!writes.length)return {w
  if(mysqlEnabled()){const namespace=config().namespace;return sql.send(namespace,'commit',{writes:writes.map(w=>sql.parseWrite(w,namespace,decode))});}
  return request('POST',config().base+':commit',{writes});
 }
+async function uatMaintenanceHealth(){invariant(process.env.VERCEL_ENV==='preview'&&process.env.NSS_DATA_NAMESPACE==='uat'&&mysqlEnabled()&&config().namespace==='uat'&&!readContext.getStore()&&!qaContext.getStore(),'UAT maintenance is restricted to the isolated MySQL preview',403);return sql.send('uat','health');}
+async function commitUatMaintenance(writes,expected,operation,fingerprint){
+ invariant(process.env.VERCEL_ENV==='preview'&&process.env.NSS_DATA_NAMESPACE==='uat'&&mysqlEnabled()&&config().namespace==='uat'&&!readContext.getStore()&&!qaContext.getStore(),'UAT maintenance is restricted to the isolated MySQL preview',403);
+ invariant(Array.isArray(writes)&&writes.length>1&&writes.length<=5001,'Invalid maintenance write count',413);
+ const data={writes:writes.map(w=>sql.parseWrite(w,'uat',decode)),expected,operation,fingerprint};
+ invariant(Buffer.byteLength(JSON.stringify(data),'utf8')<=11*1024*1024,'Maintenance payload exceeds safe size. Request a reviewed maintenance window.',413);
+ return sql.send('uat','uatMaintenanceCommit',data);
+}
 async function withQaWorkspace(fn){
  invariant(process.env.VERCEL_ENV==='preview'&&!qaContext.getStore()&&config().namespace==='uat','Integration QA is restricted to the UAT preview',403);
  const scope={namespace:'qa-'+crypto.randomBytes(10).toString('hex'),documents:new Set()};
@@ -111,7 +119,17 @@ async function verifyIdToken(token){
  const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
  if(!response.ok)throw new DomainError('Session expired or invalid',401);
  const body=await response.json(),u=body.users?.[0];invariant(u&&u.localId&&u.emailVerified===true&&!u.disabled,'A verified active email is required',403);
- return {uid:u.localId,email:u.email,name:u.displayName||u.email};
+ // Provider has already validated this exact token via accounts:lookup above.
+ // Extract auth_time only if the signed claims describe the same verified identity/project.
+ // The metadata is optional for ordinary legacy login; destructive reauth fails closed without it.
+ let authTime=null,authProvider=null;
+ try{
+  const parts=token.split('.');invariant(parts.length===3,'Invalid token claims');
+  const claims=JSON.parse(Buffer.from(parts[1],'base64url').toString('utf8'));
+  const seconds=Math.floor(Date.now()/1000);
+  if(claims.sub===u.localId&&(!claims.user_id||claims.user_id===u.localId)&&claims.aud==='nss-bit-sindri'&&claims.iss==='https://securetoken.google.com/nss-bit-sindri'&&Number.isSafeInteger(claims.auth_time)&&claims.auth_time>0&&Number.isSafeInteger(claims.iat)&&claims.auth_time<=claims.iat&&claims.iat<=seconds+5&&Number.isSafeInteger(claims.exp)&&claims.exp>seconds){authTime=claims.auth_time;authProvider=typeof claims.firebase?.sign_in_provider==='string'?claims.firebase.sign_in_provider:null;}
+ }catch{}
+ return {uid:u.localId,email:u.email,name:u.displayName||u.email,verifiedEmail:u.emailVerified===true,authTime,authProvider};
 }
 async function readLegacyContacts(){
  const sa=dataServiceAccount();const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:signedAssertion(sa,"https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email")})});
@@ -142,5 +160,5 @@ async function firestoreSnapshotCollection(collection,readTime){
  return rows;
 }
 
-module.exports={firestoreSnapshotCollections,firestoreSnapshotCollection,listFromNamespace,getFromNamespace,readLegacyContacts,auditPage,config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,remove,commit,verifyIdToken,withQaWorkspace};
+module.exports={firestoreSnapshotCollections,firestoreSnapshotCollection,listFromNamespace,getFromNamespace,readLegacyContacts,auditPage,config,fields,decode,fromDocument,name,collectionName,get,list,whereEqual,create,replace,remove,commit,verifyIdToken,withQaWorkspace,uatMaintenanceHealth,commitUatMaintenance};
 

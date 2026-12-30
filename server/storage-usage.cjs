@@ -2,7 +2,8 @@
 const db=require('./firebase-rest.cjs'),d=require('./nss-domain.cjs'),sync=require('./production-sync.cjs');
 const sql=require('./mysql-storage.cjs');
 const collections=[...new Set([...sync.collections.filter(c=>!['serviceHoursSettings','migrationStatus'].includes(c)),'system','users','roleCredentials','invitations','audit','exportSnapshots','passwordResetLocks','contactRate'])];
-let cached=null,pending=null;
+let cached=null,pending=null,generation=0;
+function invalidate(){generation++;cached=null;pending=null;}
 const validBytes=v=>Number.isSafeInteger(v)&&v>=0;
 function assets(rows){const media=new Map();let unknown=0;for(const r of rows){const v=r.data||{},id=v.publicId||v.assetId||r.id;if(media.has(id))continue;const bytes=validBytes(v.bytes)?v.bytes:validBytes(v.sourceBytes)?v.sourceBytes:null;media.set(id,bytes);if(bytes===null)unknown++;}return {media,unknown,bytes:[...media.values()].reduce((a,b)=>a+(b||0),0)};}
 function sharedAssets(a,b){const both=[...a.media.keys()].filter(id=>b.media.has(id));return {count:both.length,bytes:both.reduce((n,id)=>n+(a.media.get(id)??b.media.get(id)??0),0)};}
@@ -16,6 +17,6 @@ async function measure(namespace){
 async function diagnostics(actor){
  d.requirePermission(actor,'storageRead');const current=db.config().namespace;d.invariant(['uat','prod'].includes(current),'Invalid storage namespace',403);
  if(cached&&Date.now()-cached.timestamp<300000)return cached.result;if(pending)return pending;
- pending=(async()=>{const [uat,prod,marker,accountUsage]=await Promise.all([current==='uat'?measure('uat'):null,measure('prod'),(current==='uat'?db.getFromNamespace('prod','system','productionReady'):db.get('system','productionReady')).catch(()=>null),require('./cloudinary.cjs').usage()]);const shared=uat?sharedAssets(uat.cloud,prod.cloud):null;const format=x=>({firebase:x.firebase,cloudinary:{trackedAssets:x.cloud.media.size,knownOriginalBytes:x.cloud.bytes,unknownSizeAssets:x.cloud.unknown,complete:x.cloudComplete&&x.cloud.unknown===0}});const result={backend:process.env.NSS_DATA_BACKEND==='mysql'?'MySQL':'Firebase',checkedAt:new Date().toISOString(),productionInitialized:marker?.data?.ready===true,uat:uat?format(uat):null,prod:format(prod),sharedMedia:shared,accountUsage};cached={timestamp:Date.now(),result};return result;})().finally(()=>{pending=null});return pending;
+ const started=generation;const request=(async()=>{const [uat,prod,marker,accountUsage]=await Promise.all([current==='uat'?measure('uat'):null,measure('prod'),(current==='uat'?db.getFromNamespace('prod','system','productionReady'):db.get('system','productionReady')).catch(()=>null),require('./cloudinary.cjs').usage()]);const shared=uat?sharedAssets(uat.cloud,prod.cloud):null;const format=x=>({firebase:x.firebase,cloudinary:{trackedAssets:x.cloud.media.size,knownOriginalBytes:x.cloud.bytes,unknownSizeAssets:x.cloud.unknown,complete:x.cloudComplete&&x.cloud.unknown===0}});const result={backend:process.env.NSS_DATA_BACKEND==='mysql'?'MySQL':'Firebase',checkedAt:new Date().toISOString(),productionInitialized:marker?.data?.ready===true,uat:uat?format(uat):null,prod:format(prod),sharedMedia:shared,accountUsage};if(started===generation)cached={timestamp:Date.now(),result};return result;})().finally(()=>{if(pending===request)pending=null});pending=request;return pending;
 }
-module.exports={assets,sharedAssets,diagnostics,collections};
+module.exports={assets,sharedAssets,diagnostics,collections,invalidate};

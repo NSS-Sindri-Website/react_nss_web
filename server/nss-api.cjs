@@ -22,7 +22,7 @@ async function actorFromToken(token){
  }
  if(!user){const invitation=await db.get('invitations',emailKey(identity.email));if(invitation?.data.active===true&&!invitation.data.claimedUid){const rec={uid:identity.uid,email:identity.email,name:invitation.data.name||identity.name,roles:invitation.data.roles,active:true};await db.commit([db.create('users',identity.uid,rec),db.replace('invitations',invitation.id,{...invitation.data,claimedUid:identity.uid,claimedAt:now()},invitation.updateTime)]);user=await db.get('users',identity.uid);}}
  invariant(user?.data.active===true,'This account has not been granted access',403);
- return {...user.data,...identity,name:user.data.roles.includes('super_admin')?'Super Admin':(user.data.name||identity.name),...roles.effectiveUser(user.data),active:true};
+ return {...user.data,...identity,name:user.data.roles.includes('super_admin')?'Super Admin':(user.data.name||identity.name),...roles.effectiveUser(user.data),verifiedEmail:identity.verifiedEmail===true&&typeof user.data.email==='string'&&typeof identity.email==='string'&&user.data.email.trim().toLowerCase()===identity.email.trim().toLowerCase(),active:true};
 }
 function emailKey(email){invariant(typeof email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&email.length<=200,'Invalid email');return crypto.createHash('sha256').update(email.trim().toLowerCase()).digest('hex');}
 async function photo(assetId,actor){if(!assetId)return {assetId:null,photoUrl:''};const a=(await required('assets',assetId)).data;invariant(a.access==='upload'&&a.url&&a.resource==='image'&&!a.purpose,'Not a public image');return {assetId,photoUrl:a.url};}
@@ -62,6 +62,10 @@ async function decide(id,actor,decision,remarks,forwardToSuperAdmin=false){const
 }
 // Prepare validated edits and optimistic preconditions before publishing or approval.
 const leadership=a=>hasPermission(a,'approval');
+const mediaCollections=new Set(['gallery','events','volunteers','hero','sponsors','documents','banners']);
+const mediaFields=['assetId','photoUrl','photoFit','photoPosition','photoX','photoY','photoZoom','eventPhotos','attachments','mediaId','mediaUrl','mediaType','attachmentId','attachmentUrl'];
+const hasMediaReferences=r=>Boolean(r&&(r.assetId||r.photoUrl||r.mediaId||r.mediaUrl||r.attachmentId||r.attachmentUrl||r.eventPhotos?.length||r.attachments?.length));
+function workspaceMediaChanged(c,before,after){return mediaCollections.has(c)&&(hasMediaReferences(before)||hasMediaReferences(after))&&mediaFields.some(k=>JSON.stringify(before?.[k]??null)!==JSON.stringify(after?.[k]??null));}
 async function prepareChange(action,v,actor){
  if(["contactEdit","contactDelete"].includes(action))return contacts.prepare(action,v,actor);
  let writes=[],payload,description,record,reorderUpdates;
@@ -71,7 +75,7 @@ async function prepareChange(action,v,actor){
   const data=await sanitizeContent(c,v.data||{},x?.data,actor);let capGuard=null;
   if(!x&&['gallery','hero'].includes(c)){const guard=await db.get('system',c+'Capacity'),existing=await rows(c),cap=c==='hero'?4:100;invariant(existing.length<cap,'Maximum '+cap+' '+c+' images',409);if(c==='gallery')data.order=existing.reduce((n,r)=>Math.max(n,r.order||0),-1)+1;capGuard=guard?db.replace('system',guard.id,{at:now(),nonce:uuid()},guard.updateTime):db.create('system',c+'Capacity',{at:now(),nonce:uuid()});}
   record={...x?.data,...data,id,updatedAt:now(),updatedBy:actor.uid};
-  payload={collection:c,id,version:v.version||null,data};description=(x?'Edit ':'Create ')+c+': '+(data.title||data.name||data.caption||id);
+  payload={collection:c,id,version:v.version||null,data,mediaChanged:workspaceMediaChanged(c,x?.data,data)};description=(x?'Edit ':'Create ')+c+': '+(data.title||data.name||data.caption||id);
   writes=[x?db.replace(c,id,record,x.updateTime):db.create(c,id,record),...(capGuard?[capGuard]:[]),...audit(actor,x?'edit':'create',c,id)];
  }else if(action==='heroDelete'){requirePermission(actor,'hero');const x=await required('hero',v.id);invariant(v.version===x.updateTime,'Record changed; reload',409);payload={collection:'hero',id:x.id,version:x.updateTime};description='Delete homepage hero image: '+(x.data.caption||'Hero image');writes=[db.remove('hero',x.id,x.updateTime),...audit(actor,'delete','hero',x.id)];record={deleted:true};
  }else if(action==='reorder'){
@@ -139,7 +143,10 @@ async function act(action,v,actor){
  if(action==='delegationStatus')return roles.delegationStatus(actor);
  if(action==='storageUsage')return require('./storage-usage.cjs').diagnostics(actor);
  if(action==='productionSyncPreview')return require('./production-sync.cjs').preview(actor);
- if(action==='productionSyncApply')return require('./production-sync.cjs').apply(actor,v);
+ if(action==='productionSyncApply')throw new DomainError('Use the freshly reauthenticated UAT maintenance workflow',403);
+ if(action==='uatMaintenancePreview')return require('./uat-maintenance.cjs').preview(actor,v);
+ if(action==='uatMaintenanceChallenge')return require('./uat-maintenance.cjs').challenge(actor,v);
+ if(action==='uatMaintenanceApply')return require('./uat-maintenance.cjs').apply(actor,v);
  if(action==='contactRead')return contacts.markRead(v,actor);
  if(action==='contactImport')return contacts.importLegacy(actor,v.cursor??null,v.source);
  if(action==='auditDelete'){invariant(actor?.active===true&&actor.roles.includes('super_admin'),'Only Super Admin can delete audit records',403);invariant(Array.isArray(v.ids)&&v.ids.length>0&&v.ids.length<=100&&new Set(v.ids).size===v.ids.length,'Select up to 100 distinct audit records');const items=await Promise.all(v.ids.map(id=>required('audit',id)));await db.commit(items.map(x=>db.remove('audit',x.id,x.updateTime)));return {deleted:items.length};}
