@@ -1,4 +1,4 @@
-import React,{useEffect,useState,useRef} from 'react';
+import React,{useEffect,useState,useRef,useMemo} from 'react';
 import {api,imageUrl,today,portraitStyle,peekApi,subscribePublic} from './nssClient';
 import {Link} from 'react-router-dom';
 import './NssAdmin.css';
@@ -21,18 +21,19 @@ const heroSlideKey=(row,index)=>JSON.stringify([row.id??index,row.photoUrl]);
 const heroMotion=row=>row?.animation==='none'?'none':row?.animation==='slide'?'slide':'fade';
 const HERO_MOTION_MS=700;
 export function HeroSlideshow({rows=[]}){
- const keys=rows.map(heroSlideKey),keySignature=JSON.stringify(keys),first=keys[0]||null;
+ const keySignature=JSON.stringify(rows.map(heroSlideKey)),keys=useMemo(()=>JSON.parse(keySignature),[keySignature]),first=keys[0]||null;
  const [requested,setRequested]=useState(first),[layers,setLayers]=useState(()=>({current:first,previous:null})),[status,setStatus]=useState({});
  const statusRef=useRef(status);statusRef.current=status;
  const [reduced,setReduced]=useState(()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
  useEffect(()=>{if(typeof window.matchMedia!=='function')return;const m=window.matchMedia('(prefers-reduced-motion: reduce)'),update=()=>setReduced(m.matches);update();if(m.addEventListener){m.addEventListener('change',update);return()=>m.removeEventListener('change',update)}m.addListener?.(update);return()=>m.removeListener?.(update)},[]);
- const visible=keys.includes(layers.current)?layers.current:first;
- const outgoing=keys.includes(layers.previous)?layers.previous:null;
+ const {current:currentKey,previous:previousKey}=layers;
+ const visible=keys.includes(currentKey)?currentKey:first;
+ const outgoing=keys.includes(previousKey)?previousKey:null;
  const active=rows[keys.indexOf(visible)],target=keys.includes(requested)?requested:visible;
- useEffect(()=>{if(!keys.includes(layers.current))setLayers({current:first,previous:null});if(!keys.includes(requested))setRequested(first)},[keySignature,layers.current,requested,first]);
+ useEffect(()=>{if(currentKey!==first&&!keys.includes(currentKey))setLayers({current:first,previous:null});if(requested!==first&&!keys.includes(requested))setRequested(first)},[keys,currentKey,requested,first]);
  useEffect(()=>{if(!outgoing)return;if(reduced){setLayers(old=>({...old,previous:null}));return}const timer=setTimeout(()=>setLayers(old=>old.previous===outgoing?{...old,previous:null}:old),HERO_MOTION_MS);return()=>clearTimeout(timer)},[outgoing,reduced]);
- useEffect(()=>{if(!target||target===visible||outgoing||status[target]!=='ready')return;const row=rows[keys.indexOf(target)];setLayers({current:target,previous:reduced||heroMotion(row)==='none'?null:visible})},[target,visible,outgoing,status,keySignature,reduced]);
- useEffect(()=>{if(rows.length<2||!visible||active?.autoScroll===false||reduced)return;const timer=setTimeout(()=>{const start=keys.indexOf(target||visible);for(let n=1;n<=keys.length;n++){const next=keys[(start+n)%keys.length];if(statusRef.current[next]!=='failed'){setRequested(next);break}}},Math.max(3,active?.duration||5)*1000);return()=>clearTimeout(timer)},[visible,target,keySignature,active?.duration,active?.autoScroll,reduced]);
+ useEffect(()=>{if(!target||target===visible||outgoing||status[target]!=='ready')return;const row=rows[keys.indexOf(target)];setLayers({current:target,previous:reduced||heroMotion(row)==='none'?null:visible})},[target,visible,outgoing,status,keys,rows,reduced]);
+ useEffect(()=>{if(rows.length<2||!visible||active?.autoScroll===false||reduced)return;const timer=setTimeout(()=>{const start=keys.indexOf(target||visible);for(let n=1;n<=keys.length;n++){const next=keys[(start+n)%keys.length];if(statusRef.current[next]!=='failed'){setRequested(next);break}}},Math.max(3,active?.duration||5)*1000);return()=>clearTimeout(timer)},[visible,target,keys,rows.length,active?.duration,active?.autoScroll,reduced]);
  function mark(key,value){setStatus(old=>old[key]===value?old:{...old,[key]:value})}
  function loaded(e,key){const img=e.currentTarget;if(typeof img.decode==='function')img.decode().then(()=>mark(key,'ready')).catch(()=>{if(img.complete&&img.naturalWidth>0)mark(key,'ready')});else mark(key,'ready')}
  function errored(e,key,src){if(e.currentTarget.dataset.originalRetry==='1'){mark(key,'failed');return}retryOriginal(e,src)}
