@@ -59,3 +59,14 @@
 .nss-hero-dots button[aria-current=true]:after{width:7px;height:7px;background:#fff;box-shadow:0 0 0 1.5px #142751}
 .nss-hero-dots button:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:50%}
 @media(prefers-reduced-motion:reduce){.nss-hero-motion{animation:none!important}}
+
+/* Keep the outgoing image opaque below the decoded incoming image; no background flash. */
+.nss-hero-motion.nss-hero-preload{z-index:0;opacity:0;pointer-events:none}
+.nss-hero-motion.nss-hero-previous{z-index:1;opacity:1;pointer-events:none}
+.nss-hero-motion.nss-hero-current{z-index:2;opacity:1}
+.nss-hero-motion.nss-hero-enter-fade{animation:nss-hero-crossfade .65s cubic-bezier(.2,.65,.3,1) both}
+.nss-hero-motion.nss-hero-enter-slide{animation:nss-hero-crossslide .65s cubic-bezier(.2,.65,.3,1) both}
+.nss-hero-dots{z-index:3}
+@keyframes nss-hero-crossfade{from{opacity:0}to{opacity:1}}
+@keyframes nss-hero-crossslide{from{transform:translateX(5%);opacity:0}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.nss-hero-motion.nss-hero-enter-fade,.nss-hero-motion.nss-hero-enter-slide{animation:none!important;transform:none!important;opacity:1!important}}
