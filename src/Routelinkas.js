@@ -35,6 +35,7 @@ const E26=lazy(()=>import("./Conponent/E26"));
 function SiteRoutes() {
   const location=useLocation();
   useEffect(()=>{window.scrollTo({top:0,behavior:"auto"})},[location.pathname]);
+  if(window.location.hostname==='admin.nssbitsindri.in'&&location.pathname==='/')return <Navigate to="/nss-login?tab=admin" replace/>;
   if(location.pathname==='/admin'||location.pathname.startsWith('/nss-admin'))return <Navigate to="/nss-login?tab=admin" replace/>;
   if(location.pathname.startsWith('/nss-user'))return <Navigate to="/nss-login?tab=user" replace/>;
   if(location.pathname==='/nss-login')return <NssAdmin/>;
