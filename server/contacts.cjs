@@ -2,7 +2,7 @@
 const crypto=require('node:crypto'),db=require('./firebase-rest.cjs'),d=require('./nss-domain.cjs');
 const {invariant,cleanText,DomainError}=d;
 const now=()=>new Date().toISOString(),hash=value=>crypto.createHash('sha256').update(value).digest('hex');
-function active(actor){invariant(actor?.active===true&&Array.isArray(actor.roles)&&actor.roles.some(r=>d.ROLES.includes(r)),'Access denied',403);}
+function active(actor){invariant(actor?.active===true&&Array.isArray(actor.roles)&&actor.roles.some(r=>d.ROLES.includes(r)),'Access denied',403);d.requirePermission(actor,'contacts');}
 function canDelete(actor){return actor.roles.some(r=>['president','super_admin','vice_president'].includes(r))}
 function normalize(v){
  invariant(v&&typeof v==='object'&&!Array.isArray(v),'Invalid contact');

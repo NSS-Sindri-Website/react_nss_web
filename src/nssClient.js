@@ -2,7 +2,7 @@ const inflight=new Map(),cache=new Map(),publicListeners=new Set(),privateListen
 const freshnessKey="nss-public-refresh-until",privateKey="nss-private-refresh";let generation=0;
 const readKey=(query,token)=>JSON.stringify([query,token||'']);
 const cacheable=(q,t)=>!!q&&!q.fresh&&((!!q.public&&q.public!=='banners')||!!(t&&q.collection));
-const readOnlyActions=new Set(['mysqlMigrationBegin','mysqlMigrationCopy','mysqlMigrationFinalize','storageUsage','delegationStatus','productionSyncPreview','uatMaintenancePreview','uatMaintenanceChallenge','report','auditPage','attendanceForEvent','volunteerServiceReport','exportDownload','attachment','runIsolatedQa','runMediaQa','migrationStatus']);
+const readOnlyActions=new Set(['roleAccessRead','roleAccessPreview','roleAccessChallenge','mysqlMigrationBegin','mysqlMigrationCopy','mysqlMigrationFinalize','storageUsage','delegationStatus','productionSyncPreview','uatMaintenancePreview','uatMaintenanceChallenge','report','auditPage','attendanceForEvent','volunteerServiceReport','exportDownload','attachment','runIsolatedQa','runMediaQa','migrationStatus']);
 function needsFreshPublic(){try{return Number(localStorage.getItem(freshnessKey)||0)>Date.now()}catch{return false}}
 function clearMatching(predicate){generation++;for(const [k,v] of cache)if(predicate(v))cache.delete(k)}
 function invalidatePublic(){clearMatching(v=>v.public);try{localStorage.setItem(freshnessKey,String(Date.now()+120000))}catch{}publicListeners.forEach(fn=>fn());}
@@ -22,7 +22,7 @@ export function api(query,token,body){
 }
 async function request(query,token,body){
  const r=await fetch('/api/nss'+(query?'?'+new URLSearchParams(query):''),{method:body?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
- let x;try{x=await r.json();}catch{throw new Error('NSS service is unavailable');}if(!r.ok)throw new Error(x.error||'Request failed');return x.data;
+ let x;try{x=await r.json();}catch{throw new Error('NSS service is unavailable');}if(!r.ok)throw Object.assign(new Error(x.error||'Request failed'),{status:r.status});return x.data;
 }
 export async function authRequest(action,body){
  const cfg=await api({config:'1'});if(!cfg.apiKey)throw new Error('Authentication setup is pending');

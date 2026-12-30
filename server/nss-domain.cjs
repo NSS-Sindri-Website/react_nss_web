@@ -18,6 +18,7 @@ const PERMISSIONS = Object.freeze({
   approvalReadAll: ['super_admin','president','vice_president','secretary'],
   sponsors: ['super_admin','president','sponsorship_head'],
   hero: ['super_admin','president','content_manager','technical_head'],
+  contacts: ROLES,
 });
 
 class DomainError extends Error {
@@ -25,7 +26,7 @@ class DomainError extends Error {
 }
 const invariant = (condition,message,status) => { if (!condition) throw new DomainError(message,status); };
 function hasPermission(actor, permission) {
-  return Boolean(actor && actor.active === true && Array.isArray(actor.roles) && (PERMISSIONS[permission] || []).some(r=>actor.roles.includes(r)));
+  return Boolean(actor && actor.active === true && Array.isArray(actor.roles) && (Object.hasOwn(PERMISSIONS,permission) && (Array.isArray(actor.permissions)?actor.permissions.includes(permission):PERMISSIONS[permission].some(r=>actor.roles.includes(r)))));
 }
 function requirePermission(actor,permission) { invariant(hasPermission(actor,permission),'Access denied',403); }
 function isoDate(value) {
