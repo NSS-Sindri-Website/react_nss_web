@@ -132,3 +132,18 @@ test('mismatched completion counts never claims success',async()=>{
  expect(done).not.toHaveBeenCalled();
 });
 
+
+const summary=usage=>({backend:'MySQL',checkedAt:'2026-12-31T03:00:00Z',productionInitialized:true,prod:{firebase:{bytes:0,documents:0,complete:true,unavailable:[],breakdown:[]},cloudinary:{knownOriginalBytes:0,trackedAssets:0,complete:true,unknownSizeAssets:0}},accountUsage:usage});
+test('unavailable quota is explicit and never renders a misleading zero-percent bar',async()=>{
+ api.mockResolvedValue(summary({scope:'product_environment',plan:'Free',credits:20,quota:null,percent:null,estimated:false,storage:null,bandwidth:null,transformations:null}));
+ render(<NssStorageUsage token="fixture" user={{uat:false,roles:['technical_head']}}/>);
+ expect(await screen.findByRole('heading',{name:'Cloudinary product environment usage'})).toBeInTheDocument();
+ expect(screen.getByText(/Verified credit percentage unavailable/)).toBeInTheDocument();expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();expect(screen.getByText(/unavailable quota measurements retry after 30 seconds/)).toBeInTheDocument();
+});
+test('verified 75 percent warns and refresh displays the newly measured summary',async()=>{
+ const first=summary({scope:'product_environment',plan:'Free',credits:18.75,quota:25,percent:75,estimated:false,storage:0,bandwidth:0,transformations:0});
+ api.mockResolvedValueOnce(first).mockResolvedValueOnce({...first,checkedAt:'2026-12-31T03:05:00Z',accountUsage:{...first.accountUsage,credits:10,percent:40}});
+ render(<NssStorageUsage token="fixture" user={{uat:false,roles:['technical_head']}}/>);
+ expect(await screen.findByText(/75.0%.*Needs attention/)).toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Refresh summary'}));
+ expect(await screen.findByText(/40.0%/)).toBeInTheDocument();expect(screen.queryByText(/Needs attention/)).not.toBeInTheDocument();expect(api).toHaveBeenCalledTimes(2);
+});

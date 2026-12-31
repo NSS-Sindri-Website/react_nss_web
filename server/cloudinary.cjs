@@ -32,6 +32,23 @@ async function failure(response,action){
  let reason='';try{const body=await response.json();const msg=String(body?.error?.message||'').toLowerCase();if(/folder/.test(msg)&&/permission|access|authoriz|forbid|not allowed/.test(msg))reason='folder access denied';else if(/signature|api.key|credential/.test(msg))reason='credential or signature rejected';else if(/permission|authoriz|forbid|access denied|not allowed/.test(msg))reason='provider permission denied';else if(/quota|limit|credits/.test(msg))reason='provider limit reached';else if(/pdf|file type|format/.test(msg))reason='file format restricted';}catch{}
  return 'Cloudinary '+action+' failed (HTTP '+response.status+')'+(reason?': '+reason:'');
 }
-async function usage(){try{const {cloud,key,secret}=config();const r=await fetch('https://api.cloudinary.com/v1_1/'+cloud+'/usage',{headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64')},signal:AbortSignal.timeout(8000)});if(!r.ok)return {error:'Cloudinary usage API HTTP '+r.status};const x=await r.json();const num=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?Number(v):null;const storage=num(x.storage?.usage),bandwidth=num(x.bandwidth?.usage),transformations=num(x.transformations?.usage),plan=String(x.plan||'');const used=num(x.credits?.usage),limit=num(x.credits?.limit);const estimate=used===null&&/free/i.test(plan)&&[storage,bandwidth,transformations].every(v=>v!==null);const credits=estimate?(storage+bandwidth)/1e9+transformations/1000:used;const quota=limit??(/free/i.test(plan)?25:null);return {plan,storage,bandwidth,transformations,credits,quota,estimated:estimate,percent:credits!==null&&quota>0?credits/quota*100:null};}catch(e){return {error:e instanceof DomainError?'Cloudinary credentials are not configured':'Cloudinary usage request unavailable'}}}
+// The Admin API reports the selected product environment, not necessarily the whole account.
+const usageNumber=v=>{if(typeof v!=="number"&&(typeof v!=="string"||!/^\d+(?:\.\d+)?$/.test(v.trim())))return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;};
+async function usage(){
+ try{
+  const {cloud,key,secret}=config();
+  const r=await fetch('https://api.cloudinary.com/v1_1/'+cloud+'/usage',{headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64')},signal:AbortSignal.timeout(8000)});
+  if(!r.ok)return {error:await failure(r,'usage'),scope:'product_environment'};
+  const x=await r.json();
+  const storage=usageNumber(x.storage?.usage),bandwidth=usageNumber(x.bandwidth?.usage),transformations=usageNumber(x.transformations?.usage),plan=typeof x.plan==='string'?x.plan:'';
+  const used=usageNumber(x.credits?.usage),limit=usageNumber(x.credits?.limit);
+  // Preserve the existing optional component-based estimate, but never infer the quota.
+  // A malformed explicitly supplied credit figure must not be silently interpreted as zero.
+  const estimate=x.credits?.usage==null&&/free/i.test(plan)&&[storage,bandwidth,transformations].every(v=>v!==null);
+  const credits=estimate?usageNumber((storage+bandwidth)/1e9+transformations/1000):used,quota=limit>0?limit:null;
+  const percent=!estimate&&credits!==null&&quota!==null?usageNumber(credits/quota*100):null;
+  return {scope:'product_environment',plan,storage,bandwidth,transformations,credits,quota,estimated:estimate,percent};
+ }catch(e){return {scope:'product_environment',error:e instanceof DomainError?'Cloudinary credentials are not configured':'Cloudinary usage request unavailable'}}
+}
 function downloadUrl(asset){const {cloud,key,secret}=config();invariant(asset?.access==='authenticated'&&asset.assetId,'Invalid private asset');const t=Math.floor(Date.now()/1000),params={asset_id:asset.assetId,timestamp:String(t),expires_at:String(t+90),attachment:'true'};return `https://api.cloudinary.com/v1_1/${cloud}/asset/download?`+new URLSearchParams({...params,api_key:key,signature:signature(params,secret)});}
 module.exports={usage,sharedAssetId,config,signature,upload,downloadUrl,failure};

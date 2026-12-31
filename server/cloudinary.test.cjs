@@ -29,3 +29,22 @@ test('Cloudinary upload uses the authorized dynamic asset folder and signs all f
  }
 });
 test('provider error categorization is useful and never echoes raw response credentials',async()=>{const r={status:403,json:async()=>({error:{message:'Folder access denied for api key SECRET_EXAMPLE'}})};assert.equal(await cloud.failure(r,'upload'),'Cloudinary upload failed (HTTP 403): folder access denied')});
+
+test('quota diagnostics distinguish reported, estimated, absent, malformed and denied data',async()=>{
+ const keys=['NSS_CLOUDINARY_CLOUD_NAME','NSS_CLOUDINARY_API_KEY','NSS_CLOUDINARY_API_SECRET'],old=Object.fromEntries(keys.map(k=>[k,process.env[k]])),previous=global.fetch;
+ try{
+  keys.forEach(k=>process.env[k]='synthetic');
+  const mock=async x=>{global.fetch=async(url,options)=>{assert.equal(url,'https://api.cloudinary.com/v1_1/synthetic/usage');assert.match(options.headers.Authorization,/^Basic /);return {ok:true,json:async()=>x}};return cloud.usage()};
+  const valid=await mock({plan:'Free',credits:{usage:20,limit:25}});assert.equal(valid.percent,80);assert.equal(valid.scope,'product_environment');assert.equal(valid.estimated,false);
+  const missing=await mock({plan:'Free',credits:{usage:20}});assert.equal(missing.credits,20);assert.equal(missing.quota,null);assert.equal(missing.percent,null);
+  for(const bad of ['', '   ', false, true, 'bad', -1, [], {}]){
+   const out=await mock({plan:'Free',credits:{usage:bad,limit:25},storage:{usage:1e9},bandwidth:{usage:1e9},transformations:{usage:1000}});assert.equal(out.credits,null);assert.equal(out.percent,null);assert.equal(out.estimated,false);
+   const badQuota=await mock({credits:{usage:20,limit:bad}});assert.equal(badQuota.quota,null);assert.equal(badQuota.percent,null);
+  }
+  const zero=await mock({credits:{usage:0,limit:25}});assert.equal(zero.percent,0);
+  const numeric=await mock({credits:{usage:'18.75',limit:'25'}});assert.equal(numeric.percent,75);
+  const estimate=await mock({plan:'Free',credits:{limit:25},storage:{usage:1e9},bandwidth:{usage:1e9},transformations:{usage:1000}});assert.equal(estimate.credits,3);assert.equal(estimate.estimated,true);assert.equal(estimate.percent,null);
+  const estimateMissing=await mock({plan:'Free',storage:{usage:1e9},bandwidth:{usage:1e9},transformations:{usage:1000}});assert.equal(estimateMissing.credits,3);assert.equal(estimateMissing.quota,null);
+  global.fetch=async()=>({ok:false,status:403,json:async()=>({error:{message:'Provider permission denied for SECRET_FIXTURE'}})});const denied=await cloud.usage();assert.equal(denied.error,'Cloudinary usage failed (HTTP 403): provider permission denied');assert.ok(!JSON.stringify(denied).includes('SECRET_FIXTURE'));
+ }finally{global.fetch=previous;for(const k of keys)if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]}
+});

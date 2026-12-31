@@ -16,7 +16,8 @@ async function measure(namespace){
 }
 async function diagnostics(actor){
  d.requirePermission(actor,'storageRead');const current=db.config().namespace;d.invariant(['uat','prod'].includes(current),'Invalid storage namespace',403);
- if(cached&&Date.now()-cached.timestamp<300000)return cached.result;if(pending)return pending;
+ // Retry failed or incomplete provider quota measurements sooner; retain request coalescing.
+ if(cached&&Date.now()-cached.timestamp<(cached.result.accountUsage?.percent==null?30000:300000))return cached.result;if(pending)return pending;
  const started=generation;const request=(async()=>{const [uat,prod,marker,accountUsage]=await Promise.all([current==='uat'?measure('uat'):null,measure('prod'),(current==='uat'?db.getFromNamespace('prod','system','productionReady'):db.get('system','productionReady')).catch(()=>null),require('./cloudinary.cjs').usage()]);const shared=uat?sharedAssets(uat.cloud,prod.cloud):null;const format=x=>({firebase:x.firebase,cloudinary:{trackedAssets:x.cloud.media.size,knownOriginalBytes:x.cloud.bytes,unknownSizeAssets:x.cloud.unknown,complete:x.cloudComplete&&x.cloud.unknown===0}});const result={backend:process.env.NSS_DATA_BACKEND==='mysql'?'MySQL':'Firebase',checkedAt:new Date().toISOString(),productionInitialized:marker?.data?.ready===true,uat:uat?format(uat):null,prod:format(prod),sharedMedia:shared,accountUsage};if(started===generation)cached={timestamp:Date.now(),result};return result;})().finally(()=>{if(pending===request)pending=null});pending=request;return pending;
 }
 module.exports={assets,sharedAssets,diagnostics,collections,invalidate};
